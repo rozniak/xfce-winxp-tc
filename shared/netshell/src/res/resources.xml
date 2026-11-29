@@ -5,7 +5,7 @@
         <file>net_p.css</file>
 
         <file>dlgif.ui</file>
-        <file>net-repairdlg.ui</file>
+        <file>dlgifrep.ui</file>
         <file>statwnd.ui</file>
 
         <file>wlan-connect.png</file>

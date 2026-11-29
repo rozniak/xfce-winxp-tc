@@ -9,6 +9,7 @@
 #include "../public/device.h"
 #include "../public/dialogs.h"
 #include "dialogs.h"
+#include "dlgifrep.h"
 
 //
 // PRIVATE CONSTANTS
@@ -26,23 +27,6 @@
 #define WLAN_CONNECT_ANIM_FRAME_RATE 6
 
 //
-// PRIVATE STRUCTURES
-//
-typedef struct _WinTCNetRepair
-{
-    WinTCNetDevice* device;
-    gchar*          connection_name;
-    GCancellable*   cancellable;
-    gulong          sigid_state_changed;
-
-    GtkWidget*      dialog;
-    GtkWidget*      button_close;
-    GtkWidget*      label_text;
-
-    const gchar*    step;
-} WinTCNetRepair;
-
-//
 // FORWARD DECLARATIONS
 //
 static GtkWidget* net_dialog_new_from_resource(
@@ -55,9 +39,6 @@ static gboolean wlan_key_is_valid(
     const gchar*      key,
     WinTCWlanSecurity security
 );
-static void net_repair_update_step(
-    WinTCNetRepair* repair
-);
 
 static void on_button_cancel_clicked(
     GtkButton* self,
@@ -69,20 +50,6 @@ static void on_button_key_connect_clicked(
 );
 static void on_button_ok_clicked(
     GtkButton* self,
-    gpointer   user_data
-);
-static void on_device_repair_finished(
-    GObject*      source_object,
-    GAsyncResult* res,
-    gpointer      user_data
-);
-static void on_device_repair_state_changed(
-    WinTCNetDevice* device,
-    gpointer        user_data
-);
-static void on_dialog_repair_response(
-    GtkDialog* self,
-    gint       response_id,
     gpointer   user_data
 );
 static void on_entry_key_changed(
@@ -448,75 +415,22 @@ GtkWidget* wintc_wlan_unsecured_dialog_new(
 void wintc_net_repair_connection(
     WinTCNetDevice* device,
     const gchar*    connection_name,
-    GtkWidget*      parent
+    GtkWindow*      parent
 )
 {
-    GtkBuilder*     builder;
-    WinTCNetRepair* repair = g_new0(WinTCNetRepair, 1);
+    GtkWidget* dlg =
+        wintc_net_repair_dialog_new(device, connection_name);
 
-    repair->device          = g_object_ref(device);
-    repair->connection_name = g_strdup(connection_name);
-    repair->cancellable     = g_cancellable_new();
-
-    gchar* title = g_strdup_printf(_("Repair %s"), connection_name);
-
-    repair->dialog =
-        net_dialog_new_from_resource(
-            parent ? wintc_widget_get_toplevel_window(parent) : NULL,
-            title,
-            "/uk/oddmatics/wintc/netshell/net-repairdlg.ui",
-            &builder
+    if (parent)
+    {
+        gtk_window_set_transient_for(
+            GTK_WINDOW(dlg),
+            parent
         );
+        gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
+    }
 
-    g_free(title);
-
-    gtk_window_set_modal(GTK_WINDOW(repair->dialog), FALSE);
-
-    wintc_builder_get_objects(
-        builder,
-        "button-close", &(repair->button_close),
-        "label-text",   &(repair->label_text),
-        NULL
-    );
-
-    g_object_unref(builder);
-
-    g_object_add_weak_pointer(
-        G_OBJECT(repair->dialog),
-        (gpointer*) &(repair->dialog)
-    );
-
-    g_signal_connect(
-        repair->dialog,
-        "response",
-        G_CALLBACK(on_dialog_repair_response),
-        repair
-    );
-    g_signal_connect(
-        repair->button_close,
-        "clicked",
-        G_CALLBACK(on_button_cancel_clicked),
-        repair->dialog
-    );
-
-    repair->sigid_state_changed =
-        g_signal_connect(
-            device,
-            "state-changed",
-            G_CALLBACK(on_device_repair_state_changed),
-            repair
-        );
-
-    net_repair_update_step(repair);
-
-    gtk_widget_show(repair->dialog);
-
-    wintc_net_device_repair_async(
-        device,
-        repair->cancellable,
-        on_device_repair_finished,
-        repair
-    );
+    gtk_widget_show_all(dlg);
 }
 
 //
@@ -611,48 +525,6 @@ static gboolean wlan_key_is_valid(
     return len >= 8 && len <= 63;
 }
 
-static void net_repair_update_step(
-    WinTCNetRepair* repair
-)
-{
-    const gchar*  step  = _("Renewing your IP address");
-    WinTCNetState state = wintc_net_device_get_state(repair->device);
-
-    // Until the wireless network is back there's no address to renew
-    //
-    if (
-        wintc_net_device_get_kind(repair->device) ==
-            WINTC_NET_DEVICE_KIND_WIRELESS &&
-        (
-            state == WINTC_NET_STATE_UNAVAILABLE  ||
-            state == WINTC_NET_STATE_DISABLED     ||
-            state == WINTC_NET_STATE_DISCONNECTED ||
-            state == WINTC_NET_STATE_CONNECTING
-        )
-    )
-    {
-        step = _("Connecting to the wireless network");
-    }
-
-    if (step == repair->step || !(repair->dialog))
-    {
-        return;
-    }
-
-    repair->step = step;
-
-    gchar* text =
-        g_strdup_printf(
-            "%s\n\n%s",
-            _("Windows is taking the following action:"),
-            step
-        );
-
-    gtk_label_set_text(GTK_LABEL(repair->label_text), text);
-
-    g_free(text);
-}
-
 //
 // CALLBACKS
 //
@@ -728,114 +600,6 @@ static void on_button_ok_clicked(
 )
 {
     gtk_dialog_response(GTK_DIALOG(user_data), GTK_RESPONSE_OK);
-}
-
-static void on_device_repair_finished(
-    GObject*      source_object,
-    GAsyncResult* res,
-    gpointer      user_data
-)
-{
-    WinTCNetRepair* repair = (WinTCNetRepair*) user_data;
-    GError*         error  = NULL;
-    gchar*          text;
-
-    gboolean success =
-        wintc_net_device_action_finish(
-            WINTC_NET_DEVICE(source_object),
-            res,
-            &error
-        );
-
-    g_clear_signal_handler(&(repair->sigid_state_changed), repair->device);
-
-    if (success)
-    {
-        text =
-            g_strdup(
-                _("Windows finished repairing your connection. You can try connecting again.\n\nIf the problem persists, contact the person who manages your network.")
-            );
-    }
-    else if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
-    {
-        text =
-            g_strdup(
-                _("Windows could not finish repairing the problem because the process was canceled.\n\nFor assistance, contact the person who manages your network.")
-            );
-    }
-    else
-    {
-        text =
-            g_strdup_printf(
-                "%s\n%s\n\n%s",
-                _("Windows could not finish repairing the problem because the following action cannot be completed:"),
-                repair->step ? repair->step : _("Renewing your IP address"),
-                _("For assistance, contact the person who manages your network.")
-            );
-    }
-
-    if (error)
-    {
-        WINTC_LOG_DEBUG("net: repair failed: %s", error->message);
-        g_clear_error(&error);
-    }
-
-    // The dialog stays up with the result until the user closes it
-    //
-    if (repair->dialog)
-    {
-        gtk_label_set_text(GTK_LABEL(repair->label_text), text);
-        gtk_button_set_label(
-            GTK_BUTTON(repair->button_close),
-            wintc_lc_get_control_text(WINTC_CTLTXT_CLOSE, WINTC_PUNC_NONE)
-        );
-
-        g_object_remove_weak_pointer(
-            G_OBJECT(repair->dialog),
-            (gpointer*) &(repair->dialog)
-        );
-
-        // Hand over to the dialog, the response handler frees nothing now
-        //
-        g_signal_handlers_disconnect_by_data(repair->dialog, repair);
-
-        g_signal_connect_swapped(
-            repair->dialog,
-            "response",
-            G_CALLBACK(gtk_widget_destroy),
-            repair->dialog
-        );
-    }
-
-    g_free(text);
-
-    g_object_unref(repair->cancellable);
-    g_object_unref(repair->device);
-    g_free(repair->connection_name);
-    g_free(repair);
-}
-
-static void on_device_repair_state_changed(
-    WINTC_UNUSED(WinTCNetDevice* device),
-    gpointer user_data
-)
-{
-    net_repair_update_step((WinTCNetRepair*) user_data);
-}
-
-static void on_dialog_repair_response(
-    GtkDialog* self,
-    WINTC_UNUSED(gint response_id),
-    gpointer   user_data
-)
-{
-    WinTCNetRepair* repair = (WinTCNetRepair*) user_data;
-
-    // Still running - cancel, the result comes back via the async callback
-    //
-    g_cancellable_cancel(repair->cancellable);
-
-    gtk_widget_destroy(GTK_WIDGET(self));
 }
 
 static void on_entry_key_changed(

@@ -959,7 +959,7 @@ static void on_button_repair_clicked(
     wintc_net_repair_connection(
         wnd->device,
         wnd->connection_name,
-        GTK_WIDGET(wnd)
+        GTK_WINDOW(wnd)
     );
 }
 

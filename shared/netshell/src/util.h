@@ -7,10 +7,6 @@
 #include "../public/device.h"
 
 //
-// PUBLIC DEFINES
-//
-
-//
 // PUBLIC FUNCTIONS
 //
 void wintc_net_ensure_styles(void);

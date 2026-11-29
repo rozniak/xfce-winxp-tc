@@ -35,6 +35,8 @@ add_library(
     src/dialogs.c
     src/dialogs.h
     public/dialogs.h
+    src/dlgifrep.c
+    src/dlgifrep.h
     src/icons.c
     public/icons.h
     src/netwnd.c
