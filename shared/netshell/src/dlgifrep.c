@@ -20,11 +20,14 @@ enum
 //
 // FORWARD DECLARATIONS
 //
+static void wintc_net_repair_dialog_constructed(
+    GObject* object
+);
 static void wintc_net_repair_dialog_dispose(
     GObject* object
 );
 static void wintc_net_repair_dialog_set_property(
-    GObject*     object,
+    GObject*      object,
     guint         prop_id,
     const GValue* value,
     GParamSpec*   pspec
@@ -34,11 +37,6 @@ static void wintc_net_repair_dialog_update_step(
     WinTCNetRepairDialog* dlg
 );
 
-static void on_window_map_event(
-    GtkWidget* self,
-    GdkEvent*  event,
-    gpointer   user_data
-);
 static void on_device_repair_finished(
     GObject*      source_object,
     GAsyncResult* res,
@@ -47,6 +45,11 @@ static void on_device_repair_finished(
 static void on_device_state_changed(
     WinTCNetDevice* device,
     gpointer        user_data
+);
+static void on_window_map_event(
+    GtkWidget* self,
+    GdkEvent*  event,
+    gpointer   user_data
 );
 
 //
@@ -88,6 +91,7 @@ static void wintc_net_repair_dialog_class_init(
     GObjectClass*   object_class = G_OBJECT_CLASS(klass);
     GtkWidgetClass* widget_class = GTK_WIDGET_CLASS(klass);
 
+    object_class->constructed  = wintc_net_repair_dialog_constructed;
     object_class->dispose      = wintc_net_repair_dialog_dispose;
     object_class->set_property = wintc_net_repair_dialog_set_property;
 
@@ -108,7 +112,7 @@ static void wintc_net_repair_dialog_class_init(
 
     gtk_widget_class_set_template_from_resource(
         widget_class,
-        "/uk/oddmatics/wintc/netshell/net-repairdlg.ui"
+        "/uk/oddmatics/wintc/netshell/dlgifrep.ui"
     );
 
     gtk_widget_class_bind_template_child(
@@ -133,14 +137,6 @@ static void wintc_net_repair_dialog_init(
 
     // Connect signals
     //
-    self->sigid_state_changed =
-        g_signal_connect(
-            self->device,
-            "state-changed",
-            G_CALLBACK(on_device_state_changed),
-            self
-        );
-
     g_signal_connect(
         self->button_cancel,
         "clicked",
@@ -158,6 +154,24 @@ static void wintc_net_repair_dialog_init(
 //
 // CLASS VIRTUAL METHODS
 //
+static void wintc_net_repair_dialog_constructed(
+    GObject* object
+)
+{
+    (G_OBJECT_CLASS(wintc_net_repair_dialog_parent_class))
+        ->constructed(object);
+
+    WinTCNetRepairDialog* dlg = WINTC_NET_REPAIR_DIALOG(object);
+
+    dlg->sigid_state_changed =
+        g_signal_connect(
+            dlg->device,
+            "state-changed",
+            G_CALLBACK(on_device_state_changed),
+            dlg
+        );
+}
+
 static void wintc_net_repair_dialog_dispose(
     GObject* object
 )
@@ -172,7 +186,7 @@ static void wintc_net_repair_dialog_dispose(
 }
 
 static void wintc_net_repair_dialog_set_property(
-    GObject*     object,
+    GObject*      object,
     guint         prop_id,
     const GValue* value,
     GParamSpec*   pspec
