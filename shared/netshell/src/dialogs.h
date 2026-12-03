@@ -9,16 +9,6 @@
 //
 // PUBLIC FUNCTIONS
 //
-GtkWidget* wintc_wlan_key_dialog_new(
-    GtkWindow*        parent,
-    const gchar*      title,
-    const gchar*      ssid,
-    WinTCWlanSecurity security
-);
-const gchar* wintc_wlan_key_dialog_get_key(
-    GtkWidget* dialog
-);
-
 GtkWidget* wintc_wlan_progress_dialog_new(
     GtkWindow*   parent,
     const gchar* title,

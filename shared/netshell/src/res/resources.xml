@@ -6,10 +6,10 @@
 
         <file>dlgif.ui</file>
         <file>dlgifrep.ui</file>
+        <file>dlgwlkey.ui</file>
         <file>statwnd.ui</file>
 
         <file>wlan-connect.png</file>
-        <file>wlan-keydlg.ui</file>
         <file>wlan-netitem.ui</file>
         <file>wlan-netwnd.ui</file>
         <file>wlan-opendlg.ui</file>

@@ -10,6 +10,7 @@
 #include "../public/netwnd.h"
 #include "../public/strings.h"
 #include "../public/tool.h"
+#include "dlgwlkey.h"
 #include "dialogs.h"
 #include "util.h"
 
@@ -124,11 +125,6 @@ static void on_device_state_changed(
     WinTCNetDevice* device,
     gpointer        user_data
 );
-static void on_dialog_key_response(
-    GtkDialog* self,
-    gint       response_id,
-    gpointer   user_data
-);
 static void on_dialog_progress_response(
     GtkDialog* self,
     gint       response_id,
@@ -158,6 +154,11 @@ static gboolean on_timeout_close_progress(
 );
 static void on_window_destroy(
     GtkWidget* self,
+    gpointer   user_data
+);
+static gboolean on_wlan_key_dialog_delete_event(
+    GtkWidget* widget,
+    GdkEvent*  event,
     gpointer   user_data
 );
 
@@ -944,22 +945,24 @@ static void wintc_wlan_networks_window_show_key_dialog(
     WinTCWlanNetworksWindow* wnd
 )
 {
-    GtkWidget* dialog =
-        wintc_wlan_key_dialog_new(
-            GTK_WINDOW(wnd),
-            wnd->connection_name,
+    GtkWidget* dlg =
+        wintc_net_wlan_key_dialog_new(
             wnd->pending_ssid,
             wnd->pending_security
         );
 
+    gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
+    gtk_window_set_title(GTK_WINDOW(dlg), wnd->connection_name);
+    gtk_window_set_transient_for(GTK_WINDOW(dlg), GTK_WINDOW(wnd));
+
     g_signal_connect(
-        dialog,
-        "response",
-        G_CALLBACK(on_dialog_key_response),
+        dlg,
+        "delete-event",
+        G_CALLBACK(on_wlan_key_dialog_delete_event),
         wnd
     );
 
-    gtk_widget_show(dialog);
+    gtk_widget_show_all(dlg);
 }
 
 static void wintc_wlan_networks_window_update_button(
@@ -1229,32 +1232,6 @@ static void on_device_state_changed(
     wintc_wlan_networks_window_update_button(wnd);
 }
 
-static void on_dialog_key_response(
-    GtkDialog* self,
-    gint       response_id,
-    gpointer   user_data
-)
-{
-    WinTCWlanNetworksWindow* wnd = WINTC_WLAN_NETWORKS_WINDOW(user_data);
-
-    if (response_id == GTK_RESPONSE_OK)
-    {
-        gchar* key =
-            g_strdup(wintc_wlan_key_dialog_get_key(GTK_WIDGET(self)));
-
-        gtk_widget_destroy(GTK_WIDGET(self));
-
-        wintc_wlan_networks_window_do_connect(wnd, key);
-
-        explicit_bzero(key, strlen(key));
-        g_free(key);
-
-        return;
-    }
-
-    gtk_widget_destroy(GTK_WIDGET(self));
-}
-
 static void on_dialog_progress_response(
     GtkDialog* self,
     WINTC_UNUSED(gint response_id),
@@ -1442,4 +1419,25 @@ static void on_window_destroy(
 )
 {
     WINTC_WLAN_NETWORKS_WINDOW(self)->destroyed = TRUE;
+}
+
+static gboolean on_wlan_key_dialog_delete_event(
+    GtkWidget* widget,
+    WINTC_UNUSED(GdkEvent* event),
+    gpointer   user_data
+)
+{
+    WinTCWlanNetworksWindow* wnd = WINTC_WLAN_NETWORKS_WINDOW(user_data);
+
+    const gchar* key =
+        wintc_net_wlan_key_dialog_get_key(
+            WINTC_NET_WLAN_KEY_DIALOG(widget)
+        );
+
+    if (key && *key != '\0')
+    {
+        wintc_wlan_networks_window_do_connect(wnd, key);
+    }
+
+    return FALSE;
 }
