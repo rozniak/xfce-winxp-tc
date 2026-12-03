@@ -361,7 +361,10 @@ static void on_button_connect_clicked(
     {
         wintc_messagebox_show(
             GTK_WINDOW(dlg),
-            _("The network keys you typed do not match.\nPlease reenter the network key in the confirmation text box."),
+            _(
+                "The network keys you typed do not match.\nPlease reenter "
+                "the network key in the confirmation text box."
+            ),
             gtk_window_get_title(GTK_WINDOW(dlg)),
             WINTC_BUTTONS_OK,
             WINTC_MESSAGE_ERROR
@@ -377,7 +380,12 @@ static void on_button_connect_clicked(
     {
         wintc_messagebox_show(
             GTK_WINDOW(dlg),
-            _("The WPA key can be one of the following lengths:\n\n- Between 8 and 63 characters long\n\n- Exactly 64 characters long if you only use the characters 0-9 and A-F"),
+            _(
+                "The WPA key can be one of the following lengths:\n\n"
+                "- Between 8 and 63 characters long\n\n"
+                "- Exactly 64 characters long if you only use the characters "
+                "0-9 and A-F"
+            ),
             gtk_window_get_title(GTK_WINDOW(dlg)),
             WINTC_BUTTONS_OK,
             WINTC_MESSAGE_ERROR

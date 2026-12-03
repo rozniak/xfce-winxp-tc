@@ -770,8 +770,14 @@ static void wintc_net_status_window_update(
     gtk_label_set_text(
         GTK_LABEL(wnd->label_repair),
         state == WINTC_NET_STATE_LIMITED ?
-            _("To restart the connection and try to establish full connectivity, click Repair.") :
-            _("Windows did not detect problems with this connection. If you cannot connect, click Repair.")
+            _(
+                "To restart the connection and try to establish full "
+                "connectivity, click Repair."
+            ) :
+            _(
+                "Windows did not detect problems with this connection. If you "
+                "cannot connect, click Repair."
+            )
     );
 
     // Buttons

@@ -1005,11 +1005,20 @@ static void wintc_wlan_networks_window_update_list(
         // FIXME: XP has no equivalent, the connection icon disappears when
         //        the adapter is disabled
         //
-        message = _("Wireless networking is turned off. To view the wireless networks in range, click Enable.");
+        message =
+            _(
+                "Wireless networking is turned off. To view the wireless "
+                "networks in range, click Enable."
+            );
     }
     else if (state == WINTC_NET_STATE_UNAVAILABLE)
     {
-        message = _("Windows cannot configure this wireless connection. If you have enabled another program to manage this wireless connection, use that software.");
+        message =
+            _(
+                "Windows cannot configure this wireless connection. If you "
+                "have enabled another program to manage this wireless "
+                "connection, use that software."
+            );
     }
     else if (!networks && wintc_net_device_is_scanning(wnd->device))
     {
@@ -1017,7 +1026,12 @@ static void wintc_wlan_networks_window_update_list(
     }
     else if (!networks)
     {
-        message = _("No wireless networks were found in range\n\nMake sure the wireless switch on your computer is on.\nTo see an updated list, click \"Refresh network list.\"");
+        message =
+            _(
+                "No wireless networks were found in range\n\n"
+                "Make sure the wireless switch on your computer is on.\n"
+                "To see an updated list, click \"Refresh network list.\""
+            );
     }
 
     if (message)
@@ -1192,7 +1206,11 @@ static void on_device_connect_finished(
 
         wintc_messagebox_show(
             GTK_WINDOW(wnd),
-            _("Windows is unable to connect to the selected network. The network may no longer be in range. Please refresh the list of available networks, and try to connect again."),
+            _(
+                "Windows is unable to connect to the selected network. The "
+                "network may no longer be in range. Please refresh the list "
+                "of available networks, and try to connect again."
+            ),
             wnd->connection_name,
             WINTC_BUTTONS_OK,
             WINTC_MESSAGE_WARNING
