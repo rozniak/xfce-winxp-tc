@@ -84,7 +84,7 @@ if (${WINTC_PKGMGR} STREQUAL "bsdpkg")
     )
     configure_file(
         res/wintc-net.conf.in
-        wintc-net.conf.in
+        wintc-net.conf
         @ONLY
     )
 

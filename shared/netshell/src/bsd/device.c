@@ -24,6 +24,7 @@
 #include <wintc/comgtk.h>
 
 #include "../../public/device.h"
+#include "../../public/strings.h"
 #include "../util.h"
 #include "backend.h"
 #include "wpactrl.h"
