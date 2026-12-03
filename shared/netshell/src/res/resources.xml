@@ -7,13 +7,13 @@
         <file>dlgif.ui</file>
         <file>dlgifrep.ui</file>
         <file>dlgwlkey.ui</file>
+        <file>dlgwlopn.ui</file>
+        <file>dlgwlprg.ui</file>
+        <file>netwnd.ui</file>
+        <file>netwndap.ui</file>
+        <file>netwndsb.ui</file>
         <file>statwnd.ui</file>
 
-        <file>wlan-connect.png</file>
-        <file>wlan-netitem.ui</file>
-        <file>wlan-netwnd.ui</file>
-        <file>wlan-opendlg.ui</file>
-        <file>wlan-progdlg.ui</file>
-        <file>wlan-tasks.ui</file>
+        <file>connect.png</file>
     </gresource>
 </gresources>

@@ -298,7 +298,7 @@ static void wintc_wlan_networks_window_init(
 
     builder =
         gtk_builder_new_from_resource(
-            "/uk/oddmatics/wintc/netshell/wlan-netwnd.ui"
+            "/uk/oddmatics/wintc/netshell/netwnd.ui"
         );
 
     wintc_lc_builder_preprocess_widget_text(builder);
@@ -539,7 +539,7 @@ static void wintc_wlan_networks_window_add_task_group(
 
     builder =
         gtk_builder_new_from_resource(
-            "/uk/oddmatics/wintc/netshell/wlan-tasks.ui"
+            "/uk/oddmatics/wintc/netshell/netwndsb.ui"
         );
 
     wintc_builder_get_objects(
@@ -570,7 +570,7 @@ static void wintc_wlan_networks_window_add_task_group(
 
         builder =
             gtk_builder_new_from_resource(
-                "/uk/oddmatics/wintc/netshell/wlan-tasks.ui"
+                "/uk/oddmatics/wintc/netshell/netwndsb.ui"
             );
 
         wintc_builder_get_objects(
@@ -727,7 +727,7 @@ static GtkWidget* wintc_wlan_networks_window_create_row(
 
     builder =
         gtk_builder_new_from_resource(
-            "/uk/oddmatics/wintc/netshell/wlan-netitem.ui"
+            "/uk/oddmatics/wintc/netshell/netwndap.ui"
         );
 
     wintc_builder_get_objects(
@@ -1434,7 +1434,7 @@ static gboolean on_wlan_key_dialog_delete_event(
             WINTC_NET_WLAN_KEY_DIALOG(widget)
         );
 
-    if (key && *key != '\0')
+    if (key)
     {
         wintc_wlan_networks_window_do_connect(wnd, key);
     }

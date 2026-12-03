@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk+" version="3.24"/>
-  <!-- Layout follows XP's 'Please wait while Windows connects' dialog -->
   <object class="GtkBox" id="main-box">
     <property name="visible">True</property>
     <property name="can-focus">False</property>
     <property name="orientation">vertical</property>
 
-    <!-- The animation is added in code -->
     <child>
       <object class="GtkBox" id="box-anim">
         <property name="visible">True</property>

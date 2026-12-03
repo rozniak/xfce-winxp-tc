@@ -66,6 +66,7 @@ typedef struct _WinTCNetWlanKeyDialog
 
     // State
     //
+    gboolean          confirmed;
     WinTCWlanSecurity security;
     gchar*            ssid;
 
@@ -285,7 +286,8 @@ const gchar* wintc_net_wlan_key_dialog_get_key(
     WinTCNetWlanKeyDialog* dlg
 )
 {
-    return gtk_entry_get_text(GTK_ENTRY(dlg->entry_key));
+    return dlg->confirmed ? 
+        gtk_entry_get_text(GTK_ENTRY(dlg->entry_key)) : NULL;
 }
 
 //
@@ -385,6 +387,9 @@ static void on_button_connect_clicked(
 
         return;
     }
+
+    dlg->confirmed = TRUE;
+    gtk_window_close(GTK_WINDOW(dlg));
 }
 
 static void on_entry_key_changed(

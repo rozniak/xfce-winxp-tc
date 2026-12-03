@@ -62,7 +62,7 @@ GtkWidget* wintc_wlan_progress_dialog_new(
         net_dialog_new_from_resource(
             parent,
             title,
-            "/uk/oddmatics/wintc/netshell/wlan-progdlg.ui",
+            "/uk/oddmatics/wintc/netshell/dlgwlprg.ui",
             &builder
         );
 
@@ -91,7 +91,7 @@ GtkWidget* wintc_wlan_progress_dialog_new(
     GError*    error  = NULL;
     GdkPixbuf* pixbuf =
         gdk_pixbuf_new_from_resource(
-            "/uk/oddmatics/wintc/netshell/wlan-connect.png",
+            "/uk/oddmatics/wintc/netshell/connect.png",
             &error
         );
 
@@ -216,7 +216,7 @@ GtkWidget* wintc_wlan_unsecured_dialog_new(
         net_dialog_new_from_resource(
             parent,
             title,
-            "/uk/oddmatics/wintc/netshell/wlan-opendlg.ui",
+            "/uk/oddmatics/wintc/netshell/dlgwlopn.ui",
             &builder
         );
 

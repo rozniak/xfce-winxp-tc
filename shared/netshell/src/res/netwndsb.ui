@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk+" version="3.24"/>
-
-  <!-- Task group, mirrors Explorer's web view sidebar so themes apply -->
   <object class="GtkBox" id="box-group">
     <property name="visible">True</property>
     <property name="can-focus">False</property>

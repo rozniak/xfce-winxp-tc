@@ -36,16 +36,6 @@
     margin: 2px;
 }
 
-.wintc-wlan-networks .wintc-explorer-task button:first-of-type
-{
-    margin-top: 6px;
-}
-
-.wintc-wlan-networks .wintc-explorer-task button:last-of-type
-{
-    margin-bottom: 6px;
-}
-
 .wintc-wlan-networks .wintc-explorer-task button label
 {
     margin-left: 4px;
