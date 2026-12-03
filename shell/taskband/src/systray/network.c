@@ -337,6 +337,8 @@ static void wintc_notification_network_init(
 
         self->menus[i] = gtk_menu_new_from_model(model);
 
+        g_object_ref_sink(self->menus[i]);
+
         gtk_widget_insert_action_group(
             self->menus[i],
             "notif",
