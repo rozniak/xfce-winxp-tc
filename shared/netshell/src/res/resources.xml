@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+    <gresource prefix="/uk/oddmatics/wintc/netshell">
+        <file>net.css</file>
+        <file>net_p.css</file>
+
+        <file>dlgif.ui</file>
+        <file>dlgifrep.ui</file>
+        <file>dlgwlkey.ui</file>
+        <file>dlgwlopn.ui</file>
+        <file>dlgwlprg.ui</file>
+        <file>netwnd.ui</file>
+        <file>netwndap.ui</file>
+        <file>netwndsb.ui</file>
+        <file>statwnd.ui</file>
+
+        <file>connect.png</file>
+    </gresource>
+</gresources>

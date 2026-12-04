@@ -13,7 +13,7 @@ set(PROJECT_MAINTAINER "Rory Fewell <roryf@oddmatics.uk>")
 
 set(PROJECT_ROOT ${CMAKE_CURRENT_LIST_DIR})
 
-set(WINTC_NO_PEDANTIC_COMPILE true) # Necessary due to NetworkManager headers
+set(WINTC_NO_PEDANTIC_COMPILE true) # Necessary due to GDBus codegen
 
 include(GNUInstallDirs)
 
@@ -36,6 +36,7 @@ wintc_resolve_library(upower-glib       UPOWER_GLIB    PRIVATE)
 wintc_resolve_library(wintc-comctl      WINTC_COMCTL   PRIVATE)
 wintc_resolve_library(wintc-comgtk      WINTC_COMGTK   PRIVATE)
 wintc_resolve_library(wintc-exec        WINTC_EXEC     PRIVATE)
+wintc_resolve_library(wintc-netshell    WINTC_NETSHELL PRIVATE)
 wintc_resolve_library(wintc-shcommon    WINTC_SHCOMMON PRIVATE)
 wintc_resolve_library(wintc-shelldpa    WINTC_SHELLDPA PRIVATE)
 wintc_resolve_library(wintc-shellext    WINTC_SHELLEXT PRIVATE)
@@ -60,9 +61,8 @@ wintc_gdbus_codegen(
     false
 )
 
-# FIXME: For now, exclude the network icon stuff from build on FreeBSD
-set(
-    TASKBAND_SOURCES
+add_executable(
+    wintc-taskband
     src/application.c
     src/application.h
     src/intapi.h
@@ -94,6 +94,8 @@ set(
     src/systray/clock.h
     src/systray/icon.c
     src/systray/icon.h
+    src/systray/network.c
+    src/systray/network.h
     src/systray/notifarea.c
     src/systray/notifarea.h
     src/systray/power.c
@@ -110,22 +112,6 @@ set(
     src/taskbuttons/toolbar.h
     src/taskbuttons/windowmonitor.c
     src/taskbuttons/windowmonitor.h
-)
-
-if (NOT ${WINTC_PKGMGR} STREQUAL "bsdpkg")
-    wintc_resolve_library(libnm NM PRIVATE)
-
-    set(
-        TASKBAND_SOURCES
-        ${TASKBAND_SOURCES}
-        src/systray/network.c
-        src/systray/network.h
-    )
-endif()
-
-add_executable(
-    wintc-taskband
-    ${TASKBAND_SOURCES}
 )
 
 target_compile_options(
@@ -149,6 +135,7 @@ target_include_directories(
     PRIVATE ${WINTC_COMCTL_INCLUDE_DIRS}
     PRIVATE ${WINTC_COMGTK_INCLUDE_DIRS}
     PRIVATE ${WINTC_EXEC_INCLUDE_DIRS}
+    PRIVATE ${WINTC_NETSHELL_INCLUDE_DIRS}
     PRIVATE ${WINTC_SHCOMMON_INCLUDE_DIRS}
     PRIVATE ${WINTC_SHELLDPA_INCLUDE_DIRS}
     PRIVATE ${WINTC_SHELLEXT_INCLUDE_DIRS}
@@ -170,6 +157,7 @@ target_link_directories(
     PRIVATE ${WINTC_COMCTL_LIBRARY_DIRS}
     PRIVATE ${WINTC_COMGTK_LIBRARY_DIRS}
     PRIVATE ${WINTC_EXEC_LIBRARY_DIRS}
+    PRIVATE ${WINTC_NETSHELL_LIBRARY_DIRS}
     PRIVATE ${WINTC_SHCOMMON_LIBRARY_DIRS}
     PRIVATE ${WINTC_SHELLDPA_LIBRARY_DIRS}
     PRIVATE ${WINTC_SHELLEXT_LIBRARY_DIRS}
@@ -192,27 +180,13 @@ target_link_libraries(
     PRIVATE ${WINTC_COMCTL_LIBRARIES}
     PRIVATE ${WINTC_COMGTK_LIBRARIES}
     PRIVATE ${WINTC_EXEC_LIBRARIES}
+    PRIVATE ${WINTC_NETSHELL_LIBRARIES}
     PRIVATE ${WINTC_SHCOMMON_LIBRARIES}
     PRIVATE ${WINTC_SHELLDPA_LIBRARIES}
     PRIVATE ${WINTC_SHELLEXT_LIBRARIES}
     PRIVATE ${WINTC_SHLANG_LIBRARIES}
     PRIVATE ${WINTC_SNDAPI_LIBRARIES}
 )
-
-if (NOT ${WINTC_PKGMGR} STREQUAL "bsdpkg")
-    target_include_directories(
-        wintc-taskband
-        PRIVATE ${NM_INCLUDE_DIRS}
-    )
-    target_link_directories(
-        wintc-taskband
-        PRIVATE ${NM_LIBRARY_DIRS}
-    )
-    target_link_libraries(
-        wintc-taskband
-        PRIVATE ${NM_LIBRARIES}
-    )
-endif()
 
 add_dependencies(
     wintc-taskband

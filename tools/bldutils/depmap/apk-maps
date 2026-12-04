@@ -31,6 +31,7 @@ lightdm-->rt-->lightdm
 msgfmt-->bt,rt-->gettext
 networkmanager-->bt-->networkmanager-dev
 networkmanager-->rt-->networkmanager
+polkit-->rt-->NULL
 plymouth-->bt,rt-->plymouth
 pulseaudio-->bt-->pulseaudio-dev
 pulseaudio-->rt-->libpulse
@@ -52,6 +53,7 @@ wintc-comgtk-->bt,rt-->libwintc-comgtk
 wintc-exec-->bt,rt-->libwintc-exec
 wintc-launch-->bt,rt-->wintc-launch
 wintc-msgina-->bt,rt-->libwintc-msgina
+wintc-netshell-->bt,rt-->libwintc-netshell
 wintc-registry-->bt,rt-->libwintc-registry
 wintc-setupapi-->bt,rt-->libwintc-setupapi
 wintc-shcommon-->bt,rt-->libwintc-shcommon
