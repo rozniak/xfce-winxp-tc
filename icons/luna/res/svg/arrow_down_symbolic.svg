@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="16"
+   height="15.999999"
+   viewBox="0 0 4.2333332 4.233333"
+   version="1.1"
+   id="svg1"
+   inkscape:export-filename="arrow_up_symbolic.svg"
+   inkscape:export-xdpi="96"
+   inkscape:export-ydpi="96"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     showgrid="true">
+    <inkscape:grid
+       id="grid1"
+       units="mm"
+       originx="0"
+       originy="0"
+       spacingx="0.26458332"
+       spacingy="0.26458333"
+       empcolor="#3f3fff"
+       empopacity="0.25098039"
+       color="#3f3fff"
+       opacity="0.1254902"
+       empspacing="5"
+       enabled="true"
+       visible="true" />
+    <inkscape:page
+       x="0"
+       y="0"
+       width="4.2333331"
+       height="4.2333331"
+       id="page2"
+       margin="0"
+       bleed="0" />
+  </sodipodi:namedview>
+  <defs
+     id="defs1" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       id="g1"
+       transform="rotate(90,2.3812499,1.8520832)">
+      <rect
+         style="opacity:1;fill:#000000;stroke-width:2.67514;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke fill markers"
+         id="rect1"
+         width="4.1111112"
+         height="1.7407408"
+         x="1.8888888"
+         y="2.7407408"
+         transform="matrix(0.06435811,0,0,0.15199468,2.7888513,1.7000887)" />
+      <rect
+         style="fill:#000000;stroke-width:1.54449;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke fill markers"
+         id="rect1-5"
+         width="4.1111112"
+         height="1.7407408"
+         x="1.8888888"
+         y="2.7407408"
+         transform="matrix(0.06435811,0,0,0.45598403,2.524268,0.60234928)" />
+      <rect
+         style="fill:#000000;stroke-width:1.19636;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke fill markers"
+         id="rect1-5-2"
+         width="4.1111112"
+         height="1.7407408"
+         x="1.8888888"
+         y="2.7407408"
+         transform="matrix(0.06435811,0,0,0.75997339,2.2596847,-0.49539005)" />
+      <rect
+         style="fill:#000000;stroke-width:1.01111;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke fill markers"
+         id="rect1-5-2-7"
+         width="4.1111112"
+         height="1.7407408"
+         x="1.8888888"
+         y="2.7407408"
+         transform="matrix(0.06435811,0,0,1.0639627,1.9951014,-1.5931294)" />
+    </g>
+  </g>
+</svg>

@@ -508,6 +508,12 @@ status/stock-dialog-error-->dialog_error
 status/stock-dialog-info-->dialog_info
 status/stock-dialog-warning-->dialog_warning
 status/user-trash-full-->bin_full
+ui/pan-down-symbolic-->arrow_down_symbolic
+ui/pan-end-symbolic-->arrow_right_symbolic
+ui/pan-end-symbolic-rtl-->arrow_left_symbolic
+ui/pan-start-symbolic-->arrow_left_symbolic
+ui/pan-start-symbolic-rtl-->arrow_right_symbolic
+ui/pan-up-symbolic-->arrow_up_symbolic
 ui/window-close-symbolic-->close_symbolic
 ui/window-maximize-symbolic-->maximize_symbolic
 ui/window-minimize-symbolic-->minimize_symbolic
