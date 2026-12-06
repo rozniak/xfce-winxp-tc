@@ -1,5 +1,6 @@
 #include <glib.h>
 #include <gtk/gtk.h>
+#include <wintc/cards.h>
 #include <wintc/comgtk.h>
 
 #include "felt.h"
@@ -58,6 +59,10 @@ static gboolean wintc_solitaire_felt_draw(
 {
     cairo_set_source_rgb(cr, 0.0f, 0.5f, 0.0f);
     cairo_paint(cr);
+
+    // Testing...
+    //
+    wintc_cards_draw(cr, (WINTC_CARD_SUIT_HEARTS * 13) + 1, 10, 10);
 
     return FALSE;
 }

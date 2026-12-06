@@ -32,6 +32,7 @@ sysinfo-->bt,rt-->NULL
 upower-glib-->bt,rt-->upower
 vte-->bt,rt-->vte3
 webkitgtk-->bt,rt-->webkit2gtk-4.1
+wintc-cards-->bt,rt-->wintc-cards
 wintc-comctl-->bt,rt-->wintc-comctl
 wintc-comgtk-->bt,rt-->wintc-comgtk
 wintc-exec-->bt,rt-->wintc-exec

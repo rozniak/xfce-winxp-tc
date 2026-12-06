@@ -50,6 +50,7 @@ vte-->bt-->vte291-devel
 vte-->rt-->vte291
 webkitgtk-->bt-->webkit2gtk4.1-devel
 webkitgtk-->rt-->webkit2gtk4.1
+wintc-cards-->bt,rt-->wintc-cards
 wintc-comctl-->bt,rt-->wintc-comctl
 wintc-comgtk-->bt,rt-->wintc-comgtk
 wintc-exec-->bt,rt-->wintc-exec

@@ -48,6 +48,7 @@ vte-->bt-->vte3-dev
 vte-->rt-->vte3
 webkitgtk-->bt-->webkit2gtk-4.1-dev
 webkitgtk-->rt-->webkit2gtk-4.1
+wintc-cards-->bt,rt-->libwintc-cards
 wintc-comctl-->bt,rt-->libwintc-comctl
 wintc-comgtk-->bt,rt-->libwintc-comgtk
 wintc-exec-->bt,rt-->libwintc-exec
