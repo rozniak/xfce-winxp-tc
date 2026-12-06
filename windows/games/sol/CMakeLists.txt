@@ -27,6 +27,8 @@ add_executable(
     wintc-solitaire
     src/application.c
     src/application.h
+    src/felt.c
+    src/felt.h
     src/main.c
     src/window.c
     src/window.h

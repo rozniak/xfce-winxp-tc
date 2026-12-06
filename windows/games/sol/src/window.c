@@ -3,6 +3,7 @@
 #include <wintc/comgtk.h>
 
 #include "application.h"
+#include "felt.h"
 #include "window.h"
 
 //
@@ -16,6 +17,10 @@ struct _WinTCSolitaireWindowClass
 struct _WinTCSolitaireWindow
 {
     GtkApplicationWindow __parent__;
+
+    // UI
+    //
+    GtkWidget* felt;
 };
 
 //
@@ -35,6 +40,8 @@ static void wintc_solitaire_window_init(
     WinTCSolitaireWindow* self
 )
 {
+    self->felt = wintc_solitaire_felt_new();
+
     gtk_window_set_default_size(
         GTK_WINDOW(self),
         320,
@@ -43,7 +50,7 @@ static void wintc_solitaire_window_init(
 
     gtk_container_add(
         GTK_CONTAINER(self),
-        gtk_label_new("Hello Windows!")
+        self->felt
     );
 }
 
