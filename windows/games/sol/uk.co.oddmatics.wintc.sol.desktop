@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Solitaire
+Comment=Begins the Solitaire card game.
+Exec=sol
+Icon=uk.co.oddmatics.wintc.sol
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=Games;GTK;
