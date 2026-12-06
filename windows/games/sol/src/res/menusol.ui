@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <menu id="menu">
+    <item>
+      <attribute name="label">Game</attribute>
+    </item>
+    <item>
+      <attribute name="label">Help</attribute>
+    </item>
+  </menu>
+</interface>

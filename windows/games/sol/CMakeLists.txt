@@ -18,11 +18,14 @@ include(GNUInstallDirs)
 include(../../../packaging/cmake-inc/common/CMakeLists.txt)
 include(../../../packaging/cmake-inc/linking/CMakeLists.txt)
 include(../../../packaging/cmake-inc/packaging/CMakeLists.txt)
+include(../../../packaging/cmake-inc/resources/CMakeLists.txt)
 
 wintc_resolve_library(glib-2.0     GLIB         PRIVATE)
 wintc_resolve_library(gtk+-3.0     GTK3         PRIVATE)
 wintc_resolve_library(wintc-comgtk WINTC_COMGTK PRIVATE)
 wintc_resolve_library(wintc-cards  WINTC_CARDS  PRIVATE)
+
+wintc_compile_resources()
 
 add_executable(
     wintc-solitaire
@@ -31,6 +34,7 @@ add_executable(
     src/felt.c
     src/felt.h
     src/main.c
+    src/resources.c
     src/window.c
     src/window.h
 )

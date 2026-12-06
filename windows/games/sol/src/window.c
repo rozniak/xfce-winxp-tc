@@ -21,6 +21,8 @@ struct _WinTCSolitaireWindow
     // UI
     //
     GtkWidget* felt;
+    GtkWidget* menu_main;
+    GtkWidget* status_main;
 };
 
 //
@@ -33,25 +35,60 @@ G_DEFINE_TYPE(
 )
 
 static void wintc_solitaire_window_class_init(
-    WINTC_UNUSED(WinTCSolitaireWindowClass* klass)
-) {}
+    WinTCSolitaireWindowClass* klass
+)
+{
+    GtkWidgetClass* widget_class = GTK_WIDGET_CLASS(klass);
+
+    gtk_widget_class_set_template_from_resource(
+        widget_class,
+        "/uk/oddmatics/wintc/sol/solwnd.ui"
+    );
+
+    gtk_widget_class_bind_template_child(
+        widget_class,
+        WinTCSolitaireWindow,
+        felt
+    );
+    gtk_widget_class_bind_template_child(
+        widget_class,
+        WinTCSolitaireWindow,
+        menu_main
+    );
+    gtk_widget_class_bind_template_child(
+        widget_class,
+        WinTCSolitaireWindow,
+        status_main
+    );
+}
 
 static void wintc_solitaire_window_init(
     WinTCSolitaireWindow* self
 )
 {
-    self->felt = wintc_solitaire_felt_new();
+    g_type_ensure(WINTC_TYPE_SOLITAIRE_FELT);
+
+    gtk_widget_init_template(GTK_WIDGET(self));
 
     gtk_window_set_default_size(
         GTK_WINDOW(self),
-        320,
-        200
+        585,
+        404
     );
 
-    gtk_container_add(
-        GTK_CONTAINER(self),
-        self->felt
+    // Attach menu model
+    //
+    GtkBuilder* builder =
+        gtk_builder_new_from_resource("/uk/oddmatics/wintc/sol/menusol.ui");
+
+    gtk_menu_shell_bind_model(
+        GTK_MENU_SHELL(self->menu_main),
+        G_MENU_MODEL(gtk_builder_get_object(builder, "menu")),
+        NULL,
+        FALSE
     );
+
+    g_object_unref(builder);
 }
 
 //
