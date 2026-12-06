@@ -1,9 +1,13 @@
+#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <glib.h>
 #include <gtk/gtk.h>
 #include <wintc/cards.h>
 #include <wintc/comgtk.h>
 
 #include "felt.h"
+
+#define K_COLS  7
+#define K_MIN_W 585
 
 //
 // FORWARD DECLARATIONS
@@ -12,6 +16,12 @@ static gboolean wintc_solitaire_felt_draw(
     GtkWidget* widget,
     cairo_t*   cr
 );
+
+//
+// STATIC DATA
+//
+static gint S_CARD_W = 0;
+static gint S_CARD_H = 0;
 
 //
 // GTK OOP CLASS/INSTANCE DEFINITIONS
@@ -43,6 +53,13 @@ static void wintc_solitaire_felt_class_init(
     GtkWidgetClass* widget_class = GTK_WIDGET_CLASS(klass);
 
     widget_class->draw = wintc_solitaire_felt_draw;
+
+    // Init card size
+    //
+    GdkPixbuf* card = wintc_cards_get_pixbuf(WINTC_CARD_DECK_EMPTY);
+
+    S_CARD_W = gdk_pixbuf_get_width(card);
+    S_CARD_H = gdk_pixbuf_get_height(card);
 }
 
 static void wintc_solitaire_felt_init(
@@ -53,16 +70,32 @@ static void wintc_solitaire_felt_init(
 // CLASS VIRTUAL METHODS
 //
 static gboolean wintc_solitaire_felt_draw(
-    WINTC_UNUSED(GtkWidget* widget),
-    cairo_t* cr
+    GtkWidget* widget,
+    cairo_t*   cr
 )
 {
+    gint my_w = MAX(gtk_widget_get_allocated_width(widget), K_MIN_W);
+
     cairo_set_source_rgb(cr, 0.0f, 0.5f, 0.0f);
     cairo_paint(cr);
 
+    // Work out col spacing
+    //
+    gint card_total_w = S_CARD_W * K_COLS;
+    gint remaining    = my_w - card_total_w;
+    gint gap          = remaining / (K_COLS + 1); // Gaps are n+1
+
     // Testing...
     //
-    wintc_cards_draw(cr, (WINTC_CARD_SUIT_HEARTS * 13) + 1, 10, 10);
+    for (gint i = 0; i < K_COLS; i++)
+    {
+        wintc_cards_draw(
+            cr,
+            WINTC_CARD_DECK_EMPTY,
+            gap + ((gap + S_CARD_W) * i),
+            10
+        );
+    }
 
     return FALSE;
 }
