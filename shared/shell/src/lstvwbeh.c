@@ -659,14 +659,36 @@ static GdkPixbuf* wintc_sh_list_view_behaviour_load_icon(
     const gchar* icon_name
 )
 {
-    return gtk_icon_theme_load_icon(
-        gtk_icon_theme_get_default(),
+    // The list view will not display an item without an icon, so fall back
+    // to a generic icon if the theme doesn't provide the one we want
+    //
+    const gchar* icon_names[] = {
         icon_name,
-        32,
-        GTK_ICON_LOOKUP_FORCE_SIZE |
-        GTK_ICON_LOOKUP_FORCE_REGULAR,
-        NULL // FIXME: Error handling
-    );
+        "application-x-generic",
+        "image-missing",
+        NULL
+    };
+
+    GdkPixbuf*   icon = NULL;
+    GtkIconInfo* icon_info;
+
+    icon_info =
+        gtk_icon_theme_choose_icon(
+            gtk_icon_theme_get_default(),
+            icon_name ? icon_names : icon_names + 1,
+            32,
+            GTK_ICON_LOOKUP_FORCE_SIZE |
+            GTK_ICON_LOOKUP_FORCE_REGULAR
+        );
+
+    if (icon_info)
+    {
+        icon = gtk_icon_info_load_icon(icon_info, NULL);
+
+        g_object_unref(icon_info);
+    }
+
+    return icon;
 }
 
 static void wintc_sh_list_view_behaviour_update_view(
