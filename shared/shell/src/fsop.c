@@ -71,6 +71,18 @@ static void wintc_sh_fs_operation_display_error_and_clear(
     WinTCShFSOperation* fs_operation,
     GError**            error
 );
+static GFile* wintc_sh_fs_operation_get_step_target(
+    WinTCShFSOperation* fs_operation
+);
+static WinTCResponseType wintc_sh_fs_operation_confirm_replace(
+    WinTCShFSOperation* fs_operation,
+    GFile*              target,
+    gboolean            is_dir
+);
+
+static gchar* describe_file_for_replace(
+    GFile* file
+);
 
 static GFile* get_g_file_for_copymove(
     const gchar* src_path,
@@ -128,10 +140,12 @@ typedef struct _WinTCShFSOperation
     GList*                 iter_op;
     GList*                 list_files;
     GHashTable*            map_targets;
+    GSList*                list_merge_dirs;
     gint                   num_done;
     gint                   num_files;
     WinTCShFSOperationKind operation_kind;
     gboolean               step_is_mkdir;
+    gboolean               step_overwrite;
 
     // UI
     //
@@ -383,6 +397,10 @@ static void wintc_sh_fs_operation_finalize(
 
     g_free(fs_operation->dest);
     g_clear_pointer(&(fs_operation->map_targets), g_hash_table_unref);
+    g_slist_free_full(
+        g_steal_pointer(&(fs_operation->list_merge_dirs)),
+        (GDestroyNotify) g_object_unref
+    );
     g_list_free_full(fs_operation->list_files, (GDestroyNotify) g_free);
 
     (G_OBJECT_CLASS(wintc_sh_fs_operation_parent_class))->finalize(object);
@@ -735,45 +753,15 @@ static void wintc_sh_fs_operation_step(
 
     // Spawn the file operation
     //
-    GFile*       dest_file = fs_operation->dest_file;
     const gchar* src_path  = (gchar*) fs_operation->iter_op->data;
     GFile*       src_file  = get_g_file_for_target(src_path);
+    GFile*       dest_file =
+        wintc_sh_fs_operation_get_step_target(fs_operation);
 
-    gboolean dest_file_is_temp = FALSE;
-
-    // Copies have their targets worked out already
-    //
-    // If the target of a move is a directory, then we must create a
-    // temporary GFile object to hold the destination file path within that
-    // directory
-    //
-    if (fs_operation->map_targets)
-    {
-        dest_file =
-            g_hash_table_lookup(
-                fs_operation->map_targets,
-                src_path
-            );
-    }
-    else if (
-        (
-            fs_operation->operation_kind == WINTC_SH_FS_OPERATION_COPY ||
-            fs_operation->operation_kind == WINTC_SH_FS_OPERATION_MOVE
-        ) &&
-        g_file_test(
-            fs_operation->dest,
-            G_FILE_TEST_IS_DIR
-        )
-    )
-    {
-        dest_file_is_temp = TRUE;
-
-        dest_file =
-            get_g_file_for_copymove(
-                src_path,
-                fs_operation->dest
-            );
-    }
+    GFileCopyFlags flags_overwrite =
+        fs_operation->step_overwrite ?
+            G_FILE_COPY_OVERWRITE :
+            G_FILE_COPY_NONE;
 
     switch (fs_operation->operation_kind)
     {
@@ -807,7 +795,7 @@ static void wintc_sh_fs_operation_step(
             g_file_copy_async(
                 src_file,
                 dest_file,
-                G_FILE_COPY_NOFOLLOW_SYMLINKS,
+                G_FILE_COPY_NOFOLLOW_SYMLINKS | flags_overwrite,
                 G_PRIORITY_DEFAULT,
                 fs_operation->cancellable,
                 cb_file_progress_update_ui,
@@ -828,7 +816,7 @@ static void wintc_sh_fs_operation_step(
             g_file_move_async(
                 src_file,
                 dest_file,
-                G_FILE_COPY_NONE,
+                flags_overwrite,
                 G_PRIORITY_DEFAULT,
                 fs_operation->cancellable,
                 cb_file_progress_update_ui,
@@ -876,10 +864,7 @@ static void wintc_sh_fs_operation_step(
             break;
     }
 
-    if (dest_file_is_temp)
-    {
-        g_object_unref(dest_file);
-    }
+    g_clear_object(&dest_file);
 }
 
 static void wintc_sh_fs_operation_update_progress_text(
@@ -1016,6 +1001,145 @@ static void wintc_sh_fs_operation_display_error_and_clear(
     g_clear_error(error);
 }
 
+static GFile* wintc_sh_fs_operation_get_step_target(
+    WinTCShFSOperation* fs_operation
+)
+{
+    const gchar* src_path = (gchar*) fs_operation->iter_op->data;
+
+    // Copies have their targets worked out already
+    //
+    if (fs_operation->map_targets)
+    {
+        return g_object_ref(
+            g_hash_table_lookup(
+                fs_operation->map_targets,
+                src_path
+            )
+        );
+    }
+
+    // If the target of a move is a directory, then the file goes inside it
+    //
+    if (
+        (
+            fs_operation->operation_kind == WINTC_SH_FS_OPERATION_COPY ||
+            fs_operation->operation_kind == WINTC_SH_FS_OPERATION_MOVE
+        ) &&
+        g_file_test(
+            fs_operation->dest,
+            G_FILE_TEST_IS_DIR
+        )
+    )
+    {
+        return get_g_file_for_copymove(
+            src_path,
+            fs_operation->dest
+        );
+    }
+
+    return fs_operation->dest_file ?
+        g_object_ref(fs_operation->dest_file) :
+        NULL;
+}
+
+static WinTCResponseType wintc_sh_fs_operation_confirm_replace(
+    WinTCShFSOperation* fs_operation,
+    GFile*              target,
+    gboolean            is_dir
+)
+{
+    // If the user already agreed to merge a dir this lives in, then they
+    // were told that anything in the way would be replaced
+    //
+    for (
+        GSList* iter = fs_operation->list_merge_dirs;
+        iter;
+        iter = iter->next
+    )
+    {
+        if (g_file_has_prefix(target, G_FILE(iter->data)))
+        {
+            return WINTC_RESPONSE_YES;
+        }
+    }
+
+    // Ask the user, same wording as Windows
+    //
+    // FIXME: Localise
+    //
+    // FIXME: Windows also offers 'Yes to All' when there's more than one item
+    //        - the message box doesn't have that button
+    //
+    const gchar*      caption;
+    gchar*            name = g_file_get_basename(target);
+    WinTCResponseType response;
+    gchar*            text;
+
+    if (is_dir)
+    {
+        caption = "Confirm Folder Replace";
+        text    =
+            g_strdup_printf(
+                "This folder already contains a folder named '%s'.\n\n"
+                "If the files in the existing folder have the same name as "
+                "files in the folder you are moving or copying, they will be "
+                "replaced.  Do you still want to move or copy the folder?",
+                name
+            );
+    }
+    else
+    {
+        GFile* src_file =
+            get_g_file_for_target((gchar*) fs_operation->iter_op->data);
+
+        gchar* desc_existing = describe_file_for_replace(target);
+        gchar* desc_new      = describe_file_for_replace(src_file);
+
+        caption = "Confirm File Replace";
+        text    =
+            g_strdup_printf(
+                "This folder already contains a file named '%s'.\n\n"
+                "Would you like to replace the existing file\n\n"
+                "%s\n\n"
+                "with this one?\n\n"
+                "%s",
+                name,
+                desc_existing,
+                desc_new
+            );
+
+        g_free(desc_existing);
+        g_free(desc_new);
+        g_object_unref(src_file);
+    }
+
+    response =
+        wintc_messagebox_show(
+            GTK_WINDOW(fs_operation->wnd_topmost),
+            text,
+            caption,
+            fs_operation->num_files > 1 ?
+                WINTC_BUTTONS_YES_NO_CANCEL :
+                WINTC_BUTTONS_YES_NO,
+            WINTC_MESSAGE_QUESTION
+        );
+
+    if (is_dir && response == WINTC_RESPONSE_YES)
+    {
+        fs_operation->list_merge_dirs =
+            g_slist_prepend(
+                fs_operation->list_merge_dirs,
+                g_object_ref(target)
+            );
+    }
+
+    g_free(name);
+    g_free(text);
+
+    return response;
+}
+
 static GFile* get_g_file_for_copymove(
     const gchar* src_path,
     const gchar* dest_path
@@ -1114,6 +1238,64 @@ static GFile* get_g_file_target_for_copy(
     return target;
 }
 
+static gchar* describe_file_for_replace(
+    GFile* file
+)
+{
+    GFileInfo* info =
+        g_file_query_info(
+            file,
+            G_FILE_ATTRIBUTE_STANDARD_SIZE ","
+            G_FILE_ATTRIBUTE_TIME_MODIFIED,
+            G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+            NULL,
+            NULL
+        );
+
+    if (!info)
+    {
+        return g_strdup("");
+    }
+
+    GDateTime* modified = g_file_info_get_modification_date_time(info);
+    gchar*     size     = g_format_size(g_file_info_get_size(info));
+    gchar*     str_modified;
+    gchar*     ret;
+
+    if (modified)
+    {
+        GDateTime* modified_local = g_date_time_to_local(modified);
+
+        // FIXME: Localise
+        //
+        str_modified =
+            g_date_time_format(
+                modified_local,
+                "%A, %B %-d, %Y, %-I:%M:%S %p"
+            );
+
+        g_date_time_unref(modified_local);
+        g_date_time_unref(modified);
+    }
+    else
+    {
+        str_modified = g_strdup("");
+    }
+
+    ret =
+        g_strdup_printf(
+            "    %s\n    modified: %s",
+            size,
+            str_modified
+        );
+
+    g_free(size);
+    g_free(str_modified);
+    g_object_unref(info);
+
+    return ret;
+}
+
 static gboolean is_g_file_dir(
     GFile* file
 )
@@ -1140,12 +1322,15 @@ static void cb_async_file_op(
 
     // Finish up this op
     //
-    GError*  error     = NULL;
-    gboolean proceed   = TRUE;
-    gboolean was_mkdir = fs_operation->step_is_mkdir;
-    gboolean success;
+    GError*           error         = NULL;
+    gboolean          proceed       = TRUE;
+    WinTCResponseType response      = WINTC_RESPONSE_NONE;
+    gboolean          was_mkdir     = fs_operation->step_is_mkdir;
+    gboolean          was_overwrite = fs_operation->step_overwrite;
+    gboolean          success;
 
-    fs_operation->step_is_mkdir = FALSE;
+    fs_operation->step_is_mkdir  = FALSE;
+    fs_operation->step_overwrite = FALSE;
 
     switch (fs_operation->operation_kind)
     {
@@ -1153,16 +1338,6 @@ static void cb_async_file_op(
             if (was_mkdir)
             {
                 success = g_file_make_directory_finish(file, res, &error);
-
-                // If the dir is already there, copy into it
-                //
-                // FIXME: Windows asks whether to merge the folders first
-                //
-                if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_EXISTS))
-                {
-                    g_clear_error(&error);
-                    success = TRUE;
-                }
             }
             else
             {
@@ -1215,10 +1390,53 @@ static void cb_async_file_op(
                 g_source_remove(fs_operation->id_timeout_show_ui);
             }
 
-            wintc_sh_fs_operation_display_error_and_clear(
-                fs_operation,
-                &error
-            );
+            // If something is in the way, ask the user whether to replace
+            // it - dirs are merged, files are overwritten
+            //
+            // FIXME: Moving a dir onto an existing dir would need to merge
+            //        them, which isn't handled - so that's still an error
+            //
+            GFile* target = NULL;
+
+            if (
+                g_error_matches(error, G_IO_ERROR, G_IO_ERROR_EXISTS) &&
+                !was_overwrite &&
+                (
+                    fs_operation->operation_kind ==
+                        WINTC_SH_FS_OPERATION_COPY ||
+                    fs_operation->operation_kind ==
+                        WINTC_SH_FS_OPERATION_MOVE
+                )
+            )
+            {
+                target = wintc_sh_fs_operation_get_step_target(fs_operation);
+
+                if (!was_mkdir && is_g_file_dir(target))
+                {
+                    g_clear_object(&target);
+                }
+            }
+
+            if (target)
+            {
+                g_clear_error(&error);
+
+                response =
+                    wintc_sh_fs_operation_confirm_replace(
+                        fs_operation,
+                        target,
+                        was_mkdir
+                    );
+
+                g_object_unref(target);
+            }
+            else
+            {
+                wintc_sh_fs_operation_display_error_and_clear(
+                    fs_operation,
+                    &error
+                );
+            }
 
             fs_operation->id_timeout_show_ui =
                 g_timeout_add_seconds(
@@ -1227,6 +1445,33 @@ static void cb_async_file_op(
                     fs_operation
                 );
         }
+    }
+
+    // Act on the answer if the user was asked to replace something
+    //
+    switch (response)
+    {
+        case WINTC_RESPONSE_NONE:
+        case WINTC_RESPONSE_NO:
+            break;
+
+        case WINTC_RESPONSE_YES:
+            // Dirs just get merged, files must be tried again
+            //
+            if (was_mkdir)
+            {
+                success = TRUE;
+                break;
+            }
+
+            fs_operation->step_overwrite = TRUE;
+
+            wintc_sh_fs_operation_step(fs_operation);
+            return;
+
+        default:
+            proceed = FALSE;
+            break;
     }
 
     // Proceed to next op?
