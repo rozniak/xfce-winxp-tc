@@ -2,6 +2,7 @@
 #include <wintc/comctl.h>
 #include <wintc/comgtk.h>
 #include <wintc/shlang.h>
+#include <gdk-pixbuf/gdk-pixbuf.h>
 
 #include "../public/fsop.h"
 
@@ -212,6 +213,7 @@ typedef struct _WinTCShFSOperation
     // UI
     //
     GtkWidget* wnd_progress;
+    GtkWidget* animation;
     GtkWidget* button_cancel;
     GtkWidget* label_eta;
     GtkWidget* label_filename;
@@ -1937,6 +1939,113 @@ static void thread_build_copy_plan(
     );
 }
 
+static const gchar* wintc_sh_fs_operation_get_animation_name(
+    WinTCShFSOperation* fs_operation
+)
+{
+    switch (fs_operation->operation_kind)
+    {
+        case WINTC_SH_FS_OPERATION_COPY:
+            return "fsop-copy";
+
+        case WINTC_SH_FS_OPERATION_MOVE:
+            return "fsop-move";
+
+        default:
+            return NULL;
+    }
+}
+
+static void wintc_sh_fs_operation_setup_animation(
+    WinTCShFSOperation* fs_operation,
+    GtkWidget*          box_animation
+)
+{
+    // The animations are framesheets of 60px high frames, played at 10 FPS
+    // like the AVIs in Windows
+    //
+    // FIXME: The artwork is not part of the repo, if it is missing we just
+    //        leave the space empty
+    //
+    static const gint k_frame_height = 60;
+    static const gint k_frame_rate   = 10;
+
+    const gchar* anim_name =
+        wintc_sh_fs_operation_get_animation_name(fs_operation);
+
+    if (!anim_name)
+    {
+        return;
+    }
+
+    GError* error     = NULL;
+    gchar*  anim_path =
+        g_strdup_printf(
+            "%s/shell-res/%s.png",
+            WINTC_ASSETS_DIR,
+            anim_name
+        );
+
+    GdkPixbuf* pixbuf_anim = gdk_pixbuf_new_from_file(anim_path, &error);
+
+    g_free(anim_path);
+
+    if (!pixbuf_anim)
+    {
+        g_debug("shell: fsop - no animation: %s", error->message);
+        g_clear_error(&error);
+        return;
+    }
+
+    gint frame_count = gdk_pixbuf_get_height(pixbuf_anim) / k_frame_height;
+
+    if (frame_count < 1)
+    {
+        g_object_unref(pixbuf_anim);
+        return;
+    }
+
+    fs_operation->animation = wintc_ctl_animation_new();
+
+    wintc_ctl_animation_set_halign(
+        WINTC_CTL_ANIMATION(fs_operation->animation),
+        GTK_ALIGN_START
+    );
+    wintc_ctl_animation_set_valign(
+        WINTC_CTL_ANIMATION(fs_operation->animation),
+        GTK_ALIGN_START
+    );
+
+    guint anim_id =
+        wintc_ctl_animation_add_framesheet(
+            WINTC_CTL_ANIMATION(fs_operation->animation),
+            pixbuf_anim,
+            frame_count
+        );
+
+    g_object_unref(pixbuf_anim);
+
+    gtk_widget_set_size_request(
+        fs_operation->animation,
+        -1,
+        k_frame_height
+    );
+    gtk_box_pack_start(
+        GTK_BOX(box_animation),
+        fs_operation->animation,
+        TRUE,
+        TRUE,
+        0
+    );
+
+    wintc_ctl_animation_play(
+        WINTC_CTL_ANIMATION(fs_operation->animation),
+        anim_id,
+        k_frame_rate,
+        WINTC_CTL_ANIMATION_INFINITE
+    );
+}
+
 static gboolean cb_timeout_show_ui(
     gpointer user_data
 )
@@ -1951,9 +2060,12 @@ static gboolean cb_timeout_show_ui(
     wintc_ctl_install_default_styles();
     wintc_lc_builder_preprocess_widget_text(builder);
 
+    GtkWidget* box_animation = NULL;
+
     wintc_builder_get_objects(
         builder,
         "main-wnd",        &(fs_operation->wnd_progress),
+        "box-animation",   &box_animation,
         "button-cancel",   &(fs_operation->button_cancel),
         "label-eta",       &(fs_operation->label_eta),
         "label-filename",  &(fs_operation->label_filename),
@@ -1963,6 +2075,8 @@ static gboolean cb_timeout_show_ui(
     );
 
     g_object_ref(fs_operation->wnd_progress);
+
+    wintc_sh_fs_operation_setup_animation(fs_operation, box_animation);
 
     g_object_unref(builder);
 
