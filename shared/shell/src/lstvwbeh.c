@@ -21,6 +21,7 @@ enum
     COLUMN_ICON = 0,
     COLUMN_ENTRY_NAME,
     COLUMN_VIEW_HASH,
+    COLUMN_ICON_NAME,
     N_COLUMNS
 };
 
@@ -48,6 +49,9 @@ static gboolean wintc_sh_list_view_behaviour_find_child_iter(
 static void wintc_sh_list_view_behaviour_insert_item(
     WinTCShListViewBehaviour* behaviour,
     WinTCShextViewItem*       item
+);
+static GdkPixbuf* wintc_sh_list_view_behaviour_load_icon(
+    const gchar* icon_name
 );
 static void wintc_sh_list_view_behaviour_update_view(
     WinTCShListViewBehaviour* behaviour
@@ -122,6 +126,17 @@ static void on_current_view_items_removed(
 static void on_current_view_refreshing(
     WinTCIShextView* view,
     gpointer         user_data
+);
+
+static void on_icon_theme_changed(
+    GtkIconTheme* self,
+    gpointer      user_data
+);
+static gboolean cb_reload_icon_for_row(
+    GtkTreeModel* model,
+    GtkTreePath*  path,
+    GtkTreeIter*  iter,
+    gpointer      user_data
 );
 
 //
@@ -266,10 +281,11 @@ static void wintc_sh_list_view_behaviour_constructed(
     //
     behaviour->list_model =
         gtk_list_store_new(
-            3,
+            N_COLUMNS,
             GDK_TYPE_PIXBUF,
             G_TYPE_STRING,
-            G_TYPE_UINT
+            G_TYPE_UINT,
+            G_TYPE_STRING
         );
 
     // Attach stuff to view
@@ -355,6 +371,16 @@ static void wintc_sh_list_view_behaviour_constructed(
         behaviour->browser,
         "load-changed",
         G_CALLBACK(on_browser_load_changed),
+        behaviour,
+        G_CONNECT_DEFAULT
+    );
+
+    // Reload icons when the icon theme changes
+    //
+    g_signal_connect_object(
+        gtk_icon_theme_get_default(),
+        "changed",
+        G_CALLBACK(on_icon_theme_changed),
         behaviour,
         G_CONNECT_DEFAULT
     );
@@ -553,15 +579,8 @@ static void wintc_sh_list_view_behaviour_insert_item(
 {
     // Load icon
     //
-    GtkIconTheme* icon_theme = gtk_icon_theme_get_default();
-    GdkPixbuf*    icon       = gtk_icon_theme_load_icon(
-                                   icon_theme,
-                                   item->icon_name,
-                                   32,
-                                   GTK_ICON_LOOKUP_FORCE_SIZE |
-                                   GTK_ICON_LOOKUP_FORCE_REGULAR,
-                                   NULL // FIXME: Error handling
-                               );
+    GdkPixbuf* icon =
+        wintc_sh_list_view_behaviour_load_icon(item->icon_name);
 
     // Update model based on if this is a new item or an existing one
     //
@@ -603,8 +622,11 @@ static void wintc_sh_list_view_behaviour_insert_item(
         COLUMN_ICON,       icon,
         COLUMN_ENTRY_NAME, item->display_name,
         COLUMN_VIEW_HASH,  item->hash,
+        COLUMN_ICON_NAME,  item->icon_name,
         -1
     );
+
+    g_clear_object(&icon);
 
     // If this is a new item then focus it
     //
@@ -631,6 +653,20 @@ static void wintc_sh_list_view_behaviour_insert_item(
 
         gtk_tree_path_free(tree_path);
     }
+}
+
+static GdkPixbuf* wintc_sh_list_view_behaviour_load_icon(
+    const gchar* icon_name
+)
+{
+    return gtk_icon_theme_load_icon(
+        gtk_icon_theme_get_default(),
+        icon_name,
+        32,
+        GTK_ICON_LOOKUP_FORCE_SIZE |
+        GTK_ICON_LOOKUP_FORCE_REGULAR,
+        NULL // FIXME: Error handling
+    );
 }
 
 static void wintc_sh_list_view_behaviour_update_view(
@@ -1329,4 +1365,51 @@ static void on_current_view_refreshing(
     wintc_ctl_list_view_reset_layout(
         WINTC_CTL_LIST_VIEW(behaviour->list_view)
     );
+}
+
+static void on_icon_theme_changed(
+    WINTC_UNUSED(GtkIconTheme* self),
+    gpointer user_data
+)
+{
+    WinTCShListViewBehaviour* behaviour =
+        WINTC_SH_LIST_VIEW_BEHAVIOUR(user_data);
+
+    gtk_tree_model_foreach(
+        GTK_TREE_MODEL(behaviour->list_model),
+        cb_reload_icon_for_row,
+        NULL
+    );
+}
+
+static gboolean cb_reload_icon_for_row(
+    GtkTreeModel* model,
+    WINTC_UNUSED(GtkTreePath* path),
+    GtkTreeIter*  iter,
+    WINTC_UNUSED(gpointer user_data)
+)
+{
+    GdkPixbuf* icon;
+    gchar*     icon_name = NULL;
+
+    gtk_tree_model_get(
+        model,
+        iter,
+        COLUMN_ICON_NAME, &icon_name,
+        -1
+    );
+
+    icon = wintc_sh_list_view_behaviour_load_icon(icon_name);
+
+    gtk_list_store_set(
+        GTK_LIST_STORE(model),
+        iter,
+        COLUMN_ICON, icon,
+        -1
+    );
+
+    g_clear_object(&icon);
+    g_free(icon_name);
+
+    return FALSE;
 }
