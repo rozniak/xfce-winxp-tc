@@ -40,6 +40,43 @@ $explorer_webview_sidebar_group_header_styles:
         12
     );
 
+// Sidebar group collapse/expand button (chevron)
+//
+$explorer_webview_sidebar_group_chevron_width:  16px !default;
+$explorer_webview_sidebar_group_chevron_height: 16px !default;
+
+$explorer_webview_sidebar_group_chevron_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_group_chevron_styles,
+        true,
+        undefined,
+        undefined,
+        no-repeat,
+        center,
+        -gtk-icontheme("pan-up-symbolic")
+    );
+$explorer_webview_sidebar_group_chevron_styles:
+    wintc_define_props_box(
+        $explorer_webview_sidebar_group_chevron_styles,
+        true,
+        margin,
+        4,
+        4,
+        4,
+        4
+    );
+
+$explorer_webview_sidebar_group_chevron_collapsed_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_group_chevron_collapsed_styles,
+        true,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        -gtk-icontheme("pan-down-symbolic")
+    );
+
 // Sidebar items container
 //
 $explorer_webview_sidebar_items_styles:
