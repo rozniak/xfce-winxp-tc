@@ -63,6 +63,14 @@ static void wintc_sh_fs_operation_step(
 static void wintc_sh_fs_operation_update_progress_text(
     WinTCShFSOperation* fs_operation
 );
+static gboolean wintc_sh_fs_operation_check_destination(
+    WinTCShFSOperation* fs_operation,
+    GError**            error
+);
+static void wintc_sh_fs_operation_display_error_and_clear(
+    WinTCShFSOperation* fs_operation,
+    GError**            error
+);
 
 static GFile* get_g_file_for_copymove(
     const gchar* src_path,
@@ -496,6 +504,27 @@ void wintc_sh_fs_operation_do(
         return;
     }
 
+    fs_operation->wnd_topmost = GTK_WIDGET(wnd);
+
+    // Don't even start if the destination is invalid
+    //
+    GError* error = NULL;
+
+    if (!wintc_sh_fs_operation_check_destination(fs_operation, &error))
+    {
+        wintc_sh_fs_operation_display_error_and_clear(fs_operation, &error);
+
+        fs_operation->done = TRUE;
+
+        g_signal_emit(
+            fs_operation,
+            wintc_sh_fs_operation_signals[SIGNAL_DONE],
+            0
+        );
+
+        return;
+    }
+
     // Create new cancellable for this op
     //
     fs_operation->cancellable = g_cancellable_new();
@@ -511,8 +540,7 @@ void wintc_sh_fs_operation_do(
 
     // Set up the operation for stepping
     //
-    fs_operation->iter_op     = fs_operation->list_files;
-    fs_operation->wnd_topmost = GTK_WIDGET(wnd);
+    fs_operation->iter_op = fs_operation->list_files;
 
     wintc_sh_fs_operation_step(fs_operation);
 }
@@ -883,6 +911,111 @@ static void wintc_sh_fs_operation_update_progress_text(
     g_free(fmt_locations);
 }
 
+static gboolean wintc_sh_fs_operation_check_destination(
+    WinTCShFSOperation* fs_operation,
+    GError**            error
+)
+{
+    // Only applies when copying or moving into a directory
+    //
+    if (
+        (
+            fs_operation->operation_kind != WINTC_SH_FS_OPERATION_COPY &&
+            fs_operation->operation_kind != WINTC_SH_FS_OPERATION_MOVE
+        ) ||
+        !is_g_file_dir(fs_operation->dest_file)
+    )
+    {
+        return TRUE;
+    }
+
+    // Can't copy or move a directory into itself, or anywhere beneath it
+    //
+    for (GList* iter = fs_operation->list_files; iter; iter = iter->next)
+    {
+        GFile*       src_file = get_g_file_for_target((gchar*) iter->data);
+        const gchar* problem  = NULL;
+
+        // FIXME: Localise
+        //
+        if (g_file_equal(fs_operation->dest_file, src_file))
+        {
+            problem =
+                "The destination folder is the same as the source folder.";
+        }
+        else if (g_file_has_prefix(fs_operation->dest_file, src_file))
+        {
+            problem =
+                "The destination folder is a subfolder of the source folder.";
+        }
+
+        if (problem)
+        {
+            gchar* name = g_file_get_basename(src_file);
+
+            g_set_error(
+                error,
+                G_IO_ERROR,
+                G_IO_ERROR_INVALID_ARGUMENT,
+                "Cannot %s %s: %s",
+                fs_operation->operation_kind == WINTC_SH_FS_OPERATION_COPY ?
+                    "copy" : "move",
+                name,
+                problem
+            );
+
+            g_free(name);
+            g_object_unref(src_file);
+
+            return FALSE;
+        }
+
+        g_object_unref(src_file);
+    }
+
+    return TRUE;
+}
+
+static void wintc_sh_fs_operation_display_error_and_clear(
+    WinTCShFSOperation* fs_operation,
+    GError**            error
+)
+{
+    // FIXME: Localise
+    //
+    const gchar* caption;
+
+    switch (fs_operation->operation_kind)
+    {
+        case WINTC_SH_FS_OPERATION_COPY:
+            caption = "Error Copying File or Folder";
+            break;
+
+        case WINTC_SH_FS_OPERATION_MOVE:
+            caption = "Error Moving File or Folder";
+            break;
+
+        case WINTC_SH_FS_OPERATION_TRASH:
+        case WINTC_SH_FS_OPERATION_DELETE:
+            caption = "Error Deleting File or Folder";
+            break;
+
+        default:
+            caption = "";
+            break;
+    }
+
+    wintc_messagebox_show(
+        GTK_WINDOW(fs_operation->wnd_topmost),
+        (*error)->message,
+        caption,
+        WINTC_BUTTONS_OK,
+        WINTC_MESSAGE_ERROR
+    );
+
+    g_clear_error(error);
+}
+
 static GFile* get_g_file_for_copymove(
     const gchar* src_path,
     const gchar* dest_path
@@ -1082,9 +1215,9 @@ static void cb_async_file_op(
                 g_source_remove(fs_operation->id_timeout_show_ui);
             }
 
-            wintc_display_error_and_clear(
-                &error,
-                GTK_WINDOW(fs_operation->wnd_topmost)
+            wintc_sh_fs_operation_display_error_and_clear(
+                fs_operation,
+                &error
             );
 
             fs_operation->id_timeout_show_ui =
