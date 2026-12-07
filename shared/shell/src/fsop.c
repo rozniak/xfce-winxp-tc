@@ -797,9 +797,19 @@ static void cb_async_file_op(
         }
         else
         {
+            // Pause the progress window timeout whilst the error is on
+            // screen, but only if it is actually still pending - once the
+            // progress window is up, the ID is 0 and there is nothing to
+            // restart
+            //
+            gboolean timeout_paused = FALSE;
+
             if (fs_operation->id_timeout_show_ui)
             {
                 g_source_remove(fs_operation->id_timeout_show_ui);
+
+                fs_operation->id_timeout_show_ui = 0;
+                timeout_paused                   = TRUE;
             }
 
             wintc_display_error_and_clear(
@@ -807,12 +817,15 @@ static void cb_async_file_op(
                 GTK_WINDOW(fs_operation->wnd_topmost)
             );
 
-            fs_operation->id_timeout_show_ui =
-                g_timeout_add_seconds(
-                    K_TIMEOUT_SHOW_UI,
-                    (GSourceFunc) cb_timeout_show_ui,
-                    fs_operation
-                );
+            if (timeout_paused)
+            {
+                fs_operation->id_timeout_show_ui =
+                    g_timeout_add_seconds(
+                        K_TIMEOUT_SHOW_UI,
+                        (GSourceFunc) cb_timeout_show_ui,
+                        fs_operation
+                    );
+            }
         }
     }
 
