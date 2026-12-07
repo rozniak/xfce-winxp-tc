@@ -3,6 +3,7 @@
   <object class="GtkWindow" id="main-wnd">
     <property name="can-focus">False</property>
     <property name="resizable">False</property>
+    <property name="type-hint">GDK_WINDOW_TYPE_HINT_DIALOG</property>
 
     <child>
       <object class="GtkBox">
