@@ -52,6 +52,11 @@ static void wintc_sh_fs_operation_recurse_collect_entries(
     WinTCShFSOperation* fs_operation,
     GList*              iter_cur
 );
+static GList* wintc_sh_fs_operation_recurse_collect_entries_for_copy(
+    WinTCShFSOperation* fs_operation,
+    GList*              iter_cur,
+    GFile*              target
+);
 static void wintc_sh_fs_operation_step(
     WinTCShFSOperation* fs_operation
 );
@@ -65,6 +70,13 @@ static GFile* get_g_file_for_copymove(
 );
 static GFile* get_g_file_for_target(
     const gchar* target
+);
+static GFile* get_g_file_target_for_copy(
+    const gchar* src_path,
+    const gchar* dest_path
+);
+static gboolean is_g_file_dir(
+    GFile* file
 );
 
 static void cb_async_file_op(
@@ -107,9 +119,11 @@ typedef struct _WinTCShFSOperation
     guint                  id_timeout_show_ui;
     GList*                 iter_op;
     GList*                 list_files;
+    GHashTable*            map_targets;
     gint                   num_done;
     gint                   num_files;
     WinTCShFSOperationKind operation_kind;
+    gboolean               step_is_mkdir;
 
     // UI
     //
@@ -263,6 +277,57 @@ static void wintc_sh_fs_operation_constructed(
     //        deletion
     //
 
+    // If the operation is a copy, work out the target of every file up front
+    // - GIO cannot copy directories, so they must be expanded to be created
+    // and then have their contents copied into them
+    //
+    if (fs_operation->operation_kind == WINTC_SH_FS_OPERATION_COPY)
+    {
+        gboolean dest_is_dir = is_g_file_dir(fs_operation->dest_file);
+        GList*   iter        = fs_operation->list_files;
+
+        fs_operation->map_targets =
+            g_hash_table_new_full(
+                g_direct_hash,
+                g_direct_equal,
+                NULL,
+                (GDestroyNotify) g_object_unref
+            );
+
+        while (iter)
+        {
+            GList* iter_next = iter->next;
+            GFile* target;
+
+            if (dest_is_dir)
+            {
+                target =
+                    get_g_file_target_for_copy(
+                        (gchar*) iter->data,
+                        fs_operation->dest
+                    );
+            }
+            else
+            {
+                target = g_object_ref(fs_operation->dest_file);
+            }
+
+            g_hash_table_insert(
+                fs_operation->map_targets,
+                iter->data,
+                target
+            );
+
+            wintc_sh_fs_operation_recurse_collect_entries_for_copy(
+                fs_operation,
+                iter,
+                target
+            );
+
+            iter = iter_next;
+        }
+    }
+
     // If the operation is a permanent delete, any dirs must be expanded
     //
     if (fs_operation->operation_kind == WINTC_SH_FS_OPERATION_DELETE)
@@ -275,6 +340,10 @@ static void wintc_sh_fs_operation_constructed(
             );
         }
     }
+
+    // Expanding dirs may have changed the number of items
+    //
+    fs_operation->num_files = g_list_length(fs_operation->list_files);
 
     (G_OBJECT_CLASS(wintc_sh_fs_operation_parent_class))
         ->constructed(object);
@@ -305,6 +374,7 @@ static void wintc_sh_fs_operation_finalize(
     WinTCShFSOperation* fs_operation = WINTC_SH_FS_OPERATION(object);
 
     g_free(fs_operation->dest);
+    g_clear_pointer(&(fs_operation->map_targets), g_hash_table_unref);
     g_list_free_full(fs_operation->list_files, (GDestroyNotify) g_free);
 
     (G_OBJECT_CLASS(wintc_sh_fs_operation_parent_class))->finalize(object);
@@ -523,6 +593,107 @@ static void wintc_sh_fs_operation_recurse_collect_entries(
     g_object_unref(file);
 }
 
+static GList* wintc_sh_fs_operation_recurse_collect_entries_for_copy(
+    WinTCShFSOperation* fs_operation,
+    GList*              iter_cur,
+    GFile*              target
+)
+{
+    GList* iter_last = iter_cur;
+
+    // No need to expand if it's not a dir
+    //
+    GFile* file = get_g_file_for_target((gchar*) iter_cur->data);
+
+    if (!is_g_file_dir(file))
+    {
+        g_object_unref(file);
+        return iter_last;
+    }
+
+    // Enum over the directory, the entries are added straight after the dir
+    // itself so that it is created before they are copied into it
+    //
+    GError*          error = NULL;
+    GFileEnumerator* fs_enum;
+    GFileInfo*       info;
+
+    fs_enum =
+        g_file_enumerate_children(
+            file,
+            G_FILE_ATTRIBUTE_STANDARD_NAME,
+            G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+            NULL,
+            &error
+        );
+
+    if (!fs_enum)
+    {
+        //
+        // FIXME: Ought to let the user know - for now, just the dir itself
+        //        will be created
+        //
+        wintc_log_error_and_clear(&error);
+
+        g_object_unref(file);
+        return iter_last;
+    }
+
+    for (
+        info = g_file_enumerator_next_file(fs_enum, NULL, NULL);
+        info;
+        info = g_file_enumerator_next_file(fs_enum, NULL, NULL)
+    )
+    {
+        const gchar* name  = g_file_info_get_name(info);
+        GFile*       child = g_file_get_child(file, name);
+        gchar*       child_path;
+
+        child_path = g_file_get_path(child);
+
+        if (!child_path)
+        {
+            child_path = g_file_get_uri(child);
+        }
+
+        fs_operation->list_files =
+            g_list_insert_before(
+                fs_operation->list_files,
+                iter_last->next,
+                child_path
+            );
+
+        iter_last = iter_last->next; // The item we just added
+
+        g_hash_table_insert(
+            fs_operation->map_targets,
+            child_path,
+            g_file_get_child(target, name)
+        );
+
+        // Recurse
+        //
+        iter_last =
+            wintc_sh_fs_operation_recurse_collect_entries_for_copy(
+                fs_operation,
+                iter_last,
+                g_hash_table_lookup(
+                    fs_operation->map_targets,
+                    child_path
+                )
+            );
+
+        g_object_unref(child);
+        g_object_unref(info);
+    }
+
+    g_file_enumerator_close(fs_enum, NULL, NULL);
+    g_object_unref(fs_enum);
+    g_object_unref(file);
+
+    return iter_last;
+}
+
 static void wintc_sh_fs_operation_step(
     WinTCShFSOperation* fs_operation
 )
@@ -542,11 +713,21 @@ static void wintc_sh_fs_operation_step(
 
     gboolean dest_file_is_temp = FALSE;
 
-    // If the target of a copy or move is a directory, then we must create a
+    // Copies have their targets worked out already
+    //
+    // If the target of a move is a directory, then we must create a
     // temporary GFile object to hold the destination file path within that
     // directory
     //
-    if (
+    if (fs_operation->map_targets)
+    {
+        dest_file =
+            g_hash_table_lookup(
+                fs_operation->map_targets,
+                src_path
+            );
+    }
+    else if (
         (
             fs_operation->operation_kind == WINTC_SH_FS_OPERATION_COPY ||
             fs_operation->operation_kind == WINTC_SH_FS_OPERATION_MOVE
@@ -575,10 +756,30 @@ static void wintc_sh_fs_operation_step(
                 fs_operation->dest
             );
 
+            // Directories are just created, their contents follow them in the
+            // list
+            //
+            if (is_g_file_dir(src_file))
+            {
+                fs_operation->step_is_mkdir = TRUE;
+
+                g_object_unref(src_file);
+
+                g_file_make_directory_async(
+                    g_object_ref(dest_file),
+                    G_PRIORITY_DEFAULT,
+                    fs_operation->cancellable,
+                    (GAsyncReadyCallback) cb_async_file_op,
+                    fs_operation
+                );
+
+                break;
+            }
+
             g_file_copy_async(
                 src_file,
                 dest_file,
-                G_FILE_COPY_NONE,
+                G_FILE_COPY_NOFOLLOW_SYMLINKS,
                 G_PRIORITY_DEFAULT,
                 fs_operation->cancellable,
                 cb_file_progress_update_ui,
@@ -734,6 +935,64 @@ static GFile* get_g_file_for_target(
     }
 }
 
+static GFile* get_g_file_target_for_copy(
+    const gchar* src_path,
+    const gchar* dest_path
+)
+{
+    GFile* src_file = get_g_file_for_target(src_path);
+    GFile* target   = get_g_file_for_copymove(src_path, dest_path);
+
+    // If the item is being copied into the folder it is already in, then it
+    // needs a new name - same as Windows, "Copy of X", "Copy (2) of X" etc.
+    //
+    if (g_file_equal(src_file, target))
+    {
+        GFile* parent = g_file_get_parent(target);
+        gchar* name   = g_file_get_basename(src_file);
+
+        g_clear_object(&target);
+
+        for (gint i = 1; !target; i++)
+        {
+            // FIXME: Localise
+            //
+            gchar* new_name =
+                i == 1 ?
+                    g_strdup_printf("Copy of %s", name) :
+                    g_strdup_printf("Copy (%d) of %s", i, name);
+
+            target = g_file_get_child(parent, new_name);
+
+            if (g_file_query_exists(target, NULL))
+            {
+                g_clear_object(&target);
+            }
+
+            g_free(new_name);
+        }
+
+        g_object_unref(parent);
+        g_free(name);
+    }
+
+    g_object_unref(src_file);
+
+    return target;
+}
+
+static gboolean is_g_file_dir(
+    GFile* file
+)
+{
+    return
+        g_file_query_file_type(
+            file,
+            G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+            NULL
+        ) == G_FILE_TYPE_DIRECTORY;
+}
+
 //
 // CALLBACKS
 //
@@ -748,14 +1007,35 @@ static void cb_async_file_op(
 
     // Finish up this op
     //
-    GError*  error   = NULL;
-    gboolean proceed = TRUE;
+    GError*  error     = NULL;
+    gboolean proceed   = TRUE;
+    gboolean was_mkdir = fs_operation->step_is_mkdir;
     gboolean success;
+
+    fs_operation->step_is_mkdir = FALSE;
 
     switch (fs_operation->operation_kind)
     {
         case WINTC_SH_FS_OPERATION_COPY:
-            success = g_file_copy_finish(file, res, &error);
+            if (was_mkdir)
+            {
+                success = g_file_make_directory_finish(file, res, &error);
+
+                // If the dir is already there, copy into it
+                //
+                // FIXME: Windows asks whether to merge the folders first
+                //
+                if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_EXISTS))
+                {
+                    g_clear_error(&error);
+                    success = TRUE;
+                }
+            }
+            else
+            {
+                success = g_file_copy_finish(file, res, &error);
+            }
+
             break;
 
         case WINTC_SH_FS_OPERATION_MOVE:
@@ -820,6 +1100,32 @@ static void cb_async_file_op(
     //
     if (proceed)
     {
+        // If a dir couldn't be created, then skip over its contents
+        //
+        if (!success && was_mkdir)
+        {
+            GFile* dir =
+                g_hash_table_lookup(
+                    fs_operation->map_targets,
+                    fs_operation->iter_op->data
+                );
+
+            while (
+                fs_operation->iter_op->next &&
+                g_file_has_prefix(
+                    g_hash_table_lookup(
+                        fs_operation->map_targets,
+                        fs_operation->iter_op->next->data
+                    ),
+                    dir
+                )
+            )
+            {
+                fs_operation->iter_op = fs_operation->iter_op->next;
+                fs_operation->num_done++;
+            }
+        }
+
         fs_operation->iter_op = fs_operation->iter_op->next;
         fs_operation->num_done++;
     }
