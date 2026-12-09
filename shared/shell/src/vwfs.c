@@ -1495,6 +1495,12 @@ static GList* wintc_sh_view_fs_convert_list_hashes(
     GList*         list_items
 )
 {
+    // NOTE: This returns a new list of paths, owned by the caller - the list
+    //       of hashes is left alone, because it belongs to the action context
+    //       and may be used again
+    //
+    GList* list_paths = NULL;
+
     for (GList* iter = list_items; iter; iter = iter->next)
     {
         WinTCShextViewItem* item =
@@ -1503,15 +1509,23 @@ static GList* wintc_sh_view_fs_convert_list_hashes(
                 GPOINTER_TO_UINT(iter->data)
             );
 
-        iter->data =
-            wintc_sh_view_fs_build_path_for_view_item(
-                view_fs,
-                item,
-                FALSE
+        if (!item)
+        {
+            continue;
+        }
+
+        list_paths =
+            g_list_prepend(
+                list_paths,
+                wintc_sh_view_fs_build_path_for_view_item(
+                    view_fs,
+                    item,
+                    FALSE
+                )
             );
     }
 
-    return list_items;
+    return g_list_reverse(list_paths);
 }
 
 static guint wintc_sh_view_fs_get_contextual_hash(
@@ -1616,11 +1630,13 @@ static void action_delete(
             WINTC_SH_FS_OPERATION_TRASH
         );
 
+    g_list_free_full(list_targets, (GDestroyNotify) g_free);
+
     g_signal_connect(
         op,
         "done",
         G_CALLBACK(on_fs_operation_done),
-        list_targets
+        NULL
     );
 
     wintc_sh_fs_operation_do(op, ctx->wnd);
