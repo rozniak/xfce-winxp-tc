@@ -927,6 +927,12 @@ static GList* wintc_sh_view_trash_convert_list_hashes(
     GList*            list_items
 )
 {
+    // NOTE: This returns a new list of paths, owned by the caller - the list
+    //       of hashes is left alone, because it belongs to the action context
+    //       and may be used again
+    //
+    GList* list_paths = NULL;
+
     for (GList* iter = list_items; iter; iter = iter->next)
     {
         WinTCShextViewItem* item =
@@ -935,14 +941,22 @@ static GList* wintc_sh_view_trash_convert_list_hashes(
                 GPOINTER_TO_UINT(iter->data)
             );
 
-        iter->data =
-            wintc_sh_view_trash_build_path_for_view_item(
-                view_trash,
-                item
+        if (!item)
+        {
+            continue;
+        }
+
+        list_paths =
+            g_list_prepend(
+                list_paths,
+                wintc_sh_view_trash_build_path_for_view_item(
+                    view_trash,
+                    item
+                )
             );
     }
 
-    return list_items;
+    return g_list_reverse(list_paths);
 }
 
 static guint wintc_sh_view_trash_get_unique_item_hash(
@@ -1049,13 +1063,14 @@ void action_empty(
 
     // Convert all the entries into paths for deletion
     //
+    GList* list_hashes  = g_hash_table_get_keys(view_trash->map_entries);
     GList* list_targets =
-        g_hash_table_get_keys(view_trash->map_entries);
+        wintc_sh_view_trash_convert_list_hashes(
+            view_trash,
+            list_hashes
+        );
 
-    wintc_sh_view_trash_convert_list_hashes(
-        view_trash,
-        list_targets
-    );
+    g_list_free(list_hashes);
 
     // Set up and execute the delete operation
     //
@@ -1164,7 +1179,7 @@ void action_restore(
         }
     }
 
-    g_list_foreach(list_targets, (GFunc) wintc_free_cb, NULL);
+    g_list_free_full(list_targets, (GDestroyNotify) g_free);
 }
 
 static void on_file_monitor_changed(
@@ -1283,7 +1298,7 @@ static void on_fs_operation_done(
     gpointer            user_data
 )
 {
-    g_list_foreach((GList*) user_data, (GFunc) wintc_free_cb, NULL);
+    g_list_free_full((GList*) user_data, (GDestroyNotify) g_free);
     g_object_unref(self);
 }
 
