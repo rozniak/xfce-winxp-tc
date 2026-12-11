@@ -10,6 +10,8 @@
 .wintc-explorer-sidebar-web
 {
     @include __wintc_apply_props($explorer_webview_sidebar_styles);
+
+    min-width: $explorer_webview_sidebar_min_width;
 }
 
 .wintc-explorer-task
@@ -62,11 +64,74 @@
         }
     }
 
+    &-header:hover
+    {
+        @include __wintc_apply_props(
+            $explorer_webview_sidebar_group_header_hover_styles
+        );
+    }
+
+    &-chevron
+    {
+        @include __wintc_apply_props(
+            $explorer_webview_sidebar_group_chevron_styles
+        );
+
+        min-height: $explorer_webview_sidebar_group_chevron_height;
+        min-width:  $explorer_webview_sidebar_group_chevron_width;
+    }
+
+    @at-root .wintc-explorer-task-header:hover .wintc-explorer-task-chevron
+    {
+        @include __wintc_apply_props(
+            $explorer_webview_sidebar_group_chevron_hover_styles
+        );
+    }
+
+    @at-root .wintc-explorer-task.collapsed .wintc-explorer-task-chevron
+    {
+        @include __wintc_apply_props(
+            $explorer_webview_sidebar_group_chevron_collapsed_styles
+        );
+    }
+
+    @at-root .wintc-explorer-task.collapsed .wintc-explorer-task-header:hover .wintc-explorer-task-chevron
+    {
+        @include __wintc_apply_props(
+            $explorer_webview_sidebar_group_chevron_collapsed_hover_styles
+        );
+    }
+
     &-items
     {
         @include __wintc_apply_props(
             $explorer_webview_sidebar_items_styles
         );
+    }
+
+    // Details are plain text lines, measured against XP's Details group
+    //
+    // NOTE: GDI text lines are a pixel shorter than Pango's, hence the
+    //       negative margins between lines
+    //
+    &-details
+    {
+        margin: 2px 12px 1px 13px;
+
+        label
+        {
+            margin-top: -1px;
+        }
+
+        label:first-child
+        {
+            margin-top: 0px;
+        }
+
+        label.spaced
+        {
+            margin-top: 4px;
+        }
     }
 
     button

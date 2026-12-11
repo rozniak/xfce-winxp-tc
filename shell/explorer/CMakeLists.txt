@@ -50,6 +50,8 @@ add_executable(
     src/sidebars/fldrside.h
     src/sidebars/srchside.c
     src/sidebars/srchside.h
+    src/sidebars/webclip.c
+    src/sidebars/webclip.h
     src/sidebars/webside.c
     src/sidebars/webside.h
     src/toolbar.c
@@ -114,6 +116,7 @@ target_link_libraries(
     PRIVATE ${WINTC_SHCOMMON_LIBRARIES}
     PRIVATE ${WINTC_SHELL_LIBRARIES}
     PRIVATE ${WINTC_SHELLEXT_LIBRARIES}
+    PRIVATE m
     PRIVATE ${WINTC_SHLANG_LIBRARIES}
 )
 

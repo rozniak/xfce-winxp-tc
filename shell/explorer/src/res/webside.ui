@@ -1,12 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <object class="GtkBox" id="main-box">
+  <object class="GtkScrolledWindow" id="main-scroll">
     <property name="visible">True</property>
     <property name="can-focus">False</property>
-    <property name="orientation">vertical</property>
+    <property name="hscrollbar-policy">never</property>
+    <property name="vscrollbar-policy">automatic</property>
+    <property name="propagate-natural-width">True</property>
 
-    <style>
-      <class name="wintc-explorer-sidebar-web" />
-    </style>
+    <child>
+      <object class="GtkViewport" id="main-viewport">
+        <property name="visible">True</property>
+        <property name="can-focus">False</property>
+        <property name="shadow-type">none</property>
+
+        <child>
+          <object class="GtkBox" id="main-box">
+            <property name="visible">True</property>
+            <property name="can-focus">False</property>
+            <property name="orientation">vertical</property>
+
+            <style>
+              <class name="wintc-explorer-sidebar-web" />
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
   </object>
 </interface>

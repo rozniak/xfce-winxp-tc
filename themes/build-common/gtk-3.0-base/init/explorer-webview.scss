@@ -8,9 +8,16 @@
  */
 
 $explorer_webview_sidebar_styles: ();
+$explorer_webview_sidebar_min_width: 0;
 
-$explorer_webview_sidebar_group_styles:        ();
-$explorer_webview_sidebar_group_header_styles: ();
+$explorer_webview_sidebar_group_styles:              ();
+$explorer_webview_sidebar_group_header_styles:       ();
+$explorer_webview_sidebar_group_header_hover_styles: ();
+
+$explorer_webview_sidebar_group_chevron_styles:                 ();
+$explorer_webview_sidebar_group_chevron_hover_styles:           ();
+$explorer_webview_sidebar_group_chevron_collapsed_styles:       ();
+$explorer_webview_sidebar_group_chevron_collapsed_hover_styles: ();
 
 $explorer_webview_sidebar_items_styles: ();
 

@@ -7,30 +7,45 @@
  * Author(s): Rory Fewell <roryf@oddmatics.uk>
  */
 
-// Sidebar itself
+// Sidebar itself (185px for the groups plus 12px on each side)
 //
+$explorer_webview_sidebar_min_width: 209px;
+
 $explorer_webview_sidebar_styles:
     wintc_define_props_bg(
         $explorer_webview_sidebar_styles,
         false,
-        #7394E1,
+        #7BA2E7,
         undefined,
         undefined,
         undefined,
-        undefined
+        linear-gradient(to bottom, #7BA2E7 0%, #6375D6 100%)
+    );
+$explorer_webview_sidebar_styles:
+    wintc_define_props_box(
+        $explorer_webview_sidebar_styles,
+        false,
+        padding,
+        12,
+        0,
+        0,
+        0
     );
 
 // Sidebar groups
+//
+// The group itself has no background, so that the items fade into the
+// sidebar when the group collapses
 //
 $explorer_webview_sidebar_group_styles:
     wintc_define_props_bg(
         $explorer_webview_sidebar_group_styles,
         false,
-        #D6DFF7,
+        transparent,
         undefined,
         undefined,
         undefined,
-        undefined
+        none
     );
 $explorer_webview_sidebar_group_styles:
     wintc_define_props_borders(
@@ -44,6 +59,16 @@ $explorer_webview_sidebar_group_styles:
         undefined,
         undefined
     );
+$explorer_webview_sidebar_group_styles:
+    wintc_define_props_box(
+        $explorer_webview_sidebar_group_styles,
+        false,
+        margin,
+        0,
+        12,
+        15,
+        12
+    );
 
 $explorer_webview_sidebar_group_header_styles:
     wintc_define_props_bg(
@@ -53,7 +78,7 @@ $explorer_webview_sidebar_group_header_styles:
         undefined,
         undefined,
         undefined,
-        linear-gradient(90deg,rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 1) 60%, rgba(199, 212, 247, 1) 100%)
+        linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 47%, #ECF0FC 65%, #DBE4FA 78%, #D4DEF9 84%, #C6D3F7 100%)
     );
 $explorer_webview_sidebar_group_header_styles:
     wintc_define_props_borders(
@@ -85,8 +110,85 @@ $explorer_webview_sidebar_group_header_styles:
         undefined
     );
 
+$explorer_webview_sidebar_group_header_hover_styles:
+    wintc_define_props_fg(
+        $explorer_webview_sidebar_group_header_hover_styles,
+        false,
+        #428EFF,
+        undefined
+    );
+
+// Sidebar group collapse/expand button (chevron)
+//
+$explorer_webview_sidebar_group_chevron_width:  21px;
+$explorer_webview_sidebar_group_chevron_height: 23px;
+
+$explorer_webview_sidebar_group_chevron_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_group_chevron_styles,
+        false,
+        undefined,
+        undefined,
+        no-repeat,
+        center,
+        url('../Resources/explorer_webview_chevron_collapse.png')
+    );
+$explorer_webview_sidebar_group_chevron_styles:
+    wintc_define_props_box(
+        $explorer_webview_sidebar_group_chevron_styles,
+        false,
+        margin,
+        0,
+        1,
+        0,
+        0
+    );
+
+$explorer_webview_sidebar_group_chevron_hover_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_group_chevron_hover_styles,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        url('../Resources/explorer_webview_chevron_collapse_hover.png')
+    );
+
+$explorer_webview_sidebar_group_chevron_collapsed_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_group_chevron_collapsed_styles,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        url('../Resources/explorer_webview_chevron_expand.png')
+    );
+
+$explorer_webview_sidebar_group_chevron_collapsed_hover_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_group_chevron_collapsed_hover_styles,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        url('../Resources/explorer_webview_chevron_expand_hover.png')
+    );
+
 // Sidebar items container
 //
+$explorer_webview_sidebar_items_styles:
+    wintc_define_props_bg(
+        $explorer_webview_sidebar_items_styles,
+        false,
+        #D6DFF7,
+        undefined,
+        undefined,
+        undefined,
+        none
+    );
 $explorer_webview_sidebar_items_styles:
     wintc_define_props_borders(
         $explorer_webview_sidebar_items_styles,
@@ -99,6 +201,16 @@ $explorer_webview_sidebar_items_styles:
         #FFFFFF,
         undefined
     );
+$explorer_webview_sidebar_items_styles:
+    wintc_define_props_box(
+        $explorer_webview_sidebar_items_styles,
+        false,
+        padding,
+        8,
+        undefined,
+        8,
+        undefined
+    );
 
 // Sidebar items
 //
@@ -106,7 +218,7 @@ $explorer_webview_sidebar_item_styles:
     wintc_define_props_fg(
         $explorer_webview_sidebar_item_styles,
         false,
-        #4B76DF,
+        #215DC6,
         undefined
     );
 
@@ -114,9 +226,6 @@ $explorer_webview_sidebar_item_hover_styles:
     wintc_define_props_fg(
         $explorer_webview_sidebar_item_hover_styles,
         false,
-        #609DFB,
+        #428EFF,
         undefined
     );
-
-$explorer_webview_sidebar_item_hover_styles:
-    $explorer_webview_sidebar_item_hover_styles;

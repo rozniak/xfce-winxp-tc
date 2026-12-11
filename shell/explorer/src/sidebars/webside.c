@@ -4,6 +4,7 @@
 #include <wintc/shellext.h>
 #include <wintc/shlang.h>
 
+#include "webclip.h"
 #include "webside.h"
 
 //
@@ -18,11 +19,18 @@ static void wintc_exp_web_sidebar_constructed(
     GObject* object
 );
 
+static void wintc_exp_web_sidebar_finalize(GObject* object);
+
 static void wintc_exp_web_sidebar_connect_signal(
     WinTCExpWebSidebar* sidebar_web
 );
 static void wintc_exp_web_sidebar_update_actions(
     WinTCExpWebSidebar* sidebar_web
+);
+
+static void wintc_exp_web_sidebar_toggle_group(
+    WinTCExpWebSidebar* sidebar_web,
+    GtkWidget*          event_header
 );
 
 static void on_browser_load_changed(
@@ -39,10 +47,44 @@ static gboolean on_link_button_activate_link(
     gpointer       user_data
 );
 
+static gboolean on_event_header_button_press_event(
+    GtkWidget*      self,
+    GdkEventButton* event,
+    gpointer        user_data
+);
+static gboolean on_event_header_button_release_event(
+    GtkWidget*      self,
+    GdkEventButton* event,
+    gpointer        user_data
+);
+static gboolean on_event_header_crossing_event(
+    GtkWidget*        self,
+    GdkEventCrossing* event,
+    gpointer          user_data
+);
+static gboolean on_event_header_key_press_event(
+    GtkWidget*   self,
+    GdkEventKey* event,
+    gpointer     user_data
+);
+static void on_event_header_realize(
+    GtkWidget* self,
+    gpointer   user_data
+);
+
 //
 // STATIC DATA
 //
 GQuark S_QUARK_LINK_OP_ID = 0;
+GQuark S_QUARK_GROUP_BOX       = 0;
+GQuark S_QUARK_GROUP_CLIP      = 0;
+GQuark S_QUARK_GROUP_HEADER    = 0;
+GQuark S_QUARK_GROUP_LABEL     = 0;
+GQuark S_QUARK_HEADER_PRESSED  = 0;
+
+static const gchar* S_CLASS_COLLAPSED = "collapsed";
+
+
 
 //
 // GTK OOP CLASS/INSTANCE DEFINITIONS
@@ -57,6 +99,8 @@ struct _WinTCExpWebSidebar
     WinTCExplorerSidebar __parent__;
 
     gulong sigid_load_changed;
+    GtkWidget* box_groups;
+    GHashTable* map_collapsed_groups;
 };
 
 //
@@ -76,8 +120,19 @@ static void wintc_exp_web_sidebar_class_init(
 
     object_class->constructed = wintc_exp_web_sidebar_constructed;
 
+    object_class->finalize = wintc_exp_web_sidebar_finalize;
+
     S_QUARK_LINK_OP_ID = g_quark_from_static_string("link-op-id");
-}
+    S_QUARK_GROUP_BOX      = g_quark_from_static_string("group-box");
+    S_QUARK_GROUP_CLIP     = g_quark_from_static_string("group-clip");
+    S_QUARK_GROUP_HEADER   = g_quark_from_static_string("group-header");
+    S_QUARK_GROUP_LABEL    = g_quark_from_static_string("group-label");
+    S_QUARK_HEADER_PRESSED = g_quark_from_static_string("header-pressed");
+
+    // The group template uses the clipper, so it must be registered before
+    // the first group gets built
+    //
+    g_type_ensure(WINTC_TYPE_EXP_WEB_CLIP);}
 
 static void wintc_exp_web_sidebar_init(
     WinTCExpWebSidebar* self
@@ -92,9 +147,21 @@ static void wintc_exp_web_sidebar_init(
 
     wintc_builder_get_objects(
         builder,
-        "main-box", &(sidebar->root_widget),
+        "main-scroll", &(sidebar->root_widget),
+        "main-box",    &(self->box_groups),
         NULL
     );
+
+    // Remember which groups the user collapsed, so they stay collapsed when
+    // navigating, like XP does
+    //
+    self->map_collapsed_groups =
+        g_hash_table_new_full(
+            g_str_hash,
+            g_str_equal,
+            g_free,
+            NULL
+        );
 
     g_object_ref(sidebar->root_widget);
 
@@ -138,6 +205,18 @@ static void wintc_exp_web_sidebar_constructed(
             G_CONNECT_DEFAULT
         );
     }
+}
+
+static void wintc_exp_web_sidebar_finalize(
+    GObject* object
+)
+{
+    WinTCExpWebSidebar* sidebar_web = WINTC_EXP_WEB_SIDEBAR(object);
+
+    g_hash_table_destroy(sidebar_web->map_collapsed_groups);
+
+    (G_OBJECT_CLASS(wintc_exp_web_sidebar_parent_class))
+        ->finalize(object);
 }
 
 //
@@ -200,7 +279,7 @@ static void wintc_exp_web_sidebar_update_actions(
         wintc_ishext_view_get_suggested_actions(view, 0);
 
     wintc_container_clear(
-        GTK_CONTAINER(sidebar->root_widget),
+        GTK_CONTAINER(sidebar_web->box_groups),
         TRUE
     );
 
@@ -262,7 +341,10 @@ static void wintc_exp_web_sidebar_update_actions(
             );
 
         GtkWidget* box_group     = NULL;
+        GtkWidget* box_header    = NULL;
         GtkWidget* box_items     = NULL;
+        GtkWidget* clip_items    = NULL;
+        GtkWidget* event_header  = NULL;
         GtkWidget* img_icon      = NULL;
         GtkWidget* label_heading = NULL;
 
@@ -271,7 +353,10 @@ static void wintc_exp_web_sidebar_update_actions(
         wintc_builder_get_objects(
             builder,
             "box-group",     &box_group,
+            "box-header",    &box_header,
             "box-items",     &box_items,
+            "clip-items",    &clip_items,
+            "event-header",  &event_header,
             "img-icon",      &img_icon,
             "label-heading", &label_heading,
             NULL
@@ -288,12 +373,88 @@ static void wintc_exp_web_sidebar_update_actions(
         );
 
         gtk_box_pack_start(
-            GTK_BOX(sidebar->root_widget),
+            GTK_BOX(sidebar_web->box_groups),
             box_group,
             FALSE,
             FALSE,
             0
         );
+
+        // Clicking the header collapses or expands the group
+        //
+        g_object_set_qdata(
+            G_OBJECT(event_header),
+            S_QUARK_GROUP_BOX,
+            box_group
+        );
+        g_object_set_qdata(
+            G_OBJECT(event_header),
+            S_QUARK_GROUP_CLIP,
+            clip_items
+        );
+        g_object_set_qdata(
+            G_OBJECT(event_header),
+            S_QUARK_GROUP_HEADER,
+            box_header
+        );
+        g_object_set_qdata_full(
+            G_OBJECT(event_header),
+            S_QUARK_GROUP_LABEL,
+            g_strdup(group_label),
+            g_free
+        );
+
+        g_signal_connect(
+            event_header,
+            "button-press-event",
+            G_CALLBACK(on_event_header_button_press_event),
+            NULL
+        );
+        g_signal_connect(
+            event_header,
+            "button-release-event",
+            G_CALLBACK(on_event_header_button_release_event),
+            sidebar_web
+        );
+        g_signal_connect(
+            event_header,
+            "enter-notify-event",
+            G_CALLBACK(on_event_header_crossing_event),
+            NULL
+        );
+        g_signal_connect(
+            event_header,
+            "leave-notify-event",
+            G_CALLBACK(on_event_header_crossing_event),
+            NULL
+        );
+        g_signal_connect(
+            event_header,
+            "key-press-event",
+            G_CALLBACK(on_event_header_key_press_event),
+            sidebar_web
+        );
+        g_signal_connect(
+            event_header,
+            "realize",
+            G_CALLBACK(on_event_header_realize),
+            NULL
+        );
+
+        if (
+            g_hash_table_contains(
+                sidebar_web->map_collapsed_groups,
+                group_label
+            )
+        )
+        {
+            wintc_exp_web_clip_set_expanded(
+                WINTC_EXP_WEB_CLIP(clip_items),
+                FALSE,
+                FALSE
+            );
+            wintc_widget_add_style_class(box_group, S_CLASS_COLLAPSED);
+        }
 
         if (v_special)
         {
@@ -425,6 +586,47 @@ static void wintc_exp_web_sidebar_update_actions(
     g_object_unref(model);
 }
 
+static void wintc_exp_web_sidebar_toggle_group(
+    WinTCExpWebSidebar* sidebar_web,
+    GtkWidget*          event_header
+)
+{
+    GtkWidget*   box_group =
+        g_object_get_qdata(G_OBJECT(event_header), S_QUARK_GROUP_BOX);
+    GtkWidget*   clip      =
+        g_object_get_qdata(G_OBJECT(event_header), S_QUARK_GROUP_CLIP);
+    const gchar* label     =
+        g_object_get_qdata(G_OBJECT(event_header), S_QUARK_GROUP_LABEL);
+
+    gboolean expanded =
+        !wintc_exp_web_clip_get_expanded(WINTC_EXP_WEB_CLIP(clip));
+
+    wintc_exp_web_clip_set_expanded(
+        WINTC_EXP_WEB_CLIP(clip),
+        expanded,
+        TRUE
+    );
+
+    if (expanded)
+    {
+        wintc_widget_remove_style_class(box_group, S_CLASS_COLLAPSED);
+
+        g_hash_table_remove(
+            sidebar_web->map_collapsed_groups,
+            label
+        );
+    }
+    else
+    {
+        wintc_widget_add_style_class(box_group, S_CLASS_COLLAPSED);
+
+        g_hash_table_add(
+            sidebar_web->map_collapsed_groups,
+            g_strdup(label)
+        );
+    }
+}
+
 //
 // CALLBACKS
 //
@@ -523,4 +725,140 @@ static gboolean on_link_button_activate_link(
     g_free(operation);
 
     return TRUE;
+}
+
+static gboolean on_event_header_button_press_event(
+    GtkWidget*      self,
+    GdkEventButton* event,
+    WINTC_UNUSED(gpointer user_data)
+)
+{
+    if (event->button != GDK_BUTTON_PRIMARY || event->type != GDK_BUTTON_PRESS)
+    {
+        return FALSE;
+    }
+
+    g_object_set_qdata(
+        G_OBJECT(self),
+        S_QUARK_HEADER_PRESSED,
+        GINT_TO_POINTER(TRUE)
+    );
+
+    return TRUE;
+}
+
+static gboolean on_event_header_button_release_event(
+    GtkWidget*      self,
+    GdkEventButton* event,
+    gpointer        user_data
+)
+{
+    if (event->button != GDK_BUTTON_PRIMARY)
+    {
+        return FALSE;
+    }
+
+    gboolean pressed =
+        GPOINTER_TO_INT(
+            g_object_get_qdata(G_OBJECT(self), S_QUARK_HEADER_PRESSED)
+        );
+
+    g_object_set_qdata(
+        G_OBJECT(self),
+        S_QUARK_HEADER_PRESSED,
+        GINT_TO_POINTER(FALSE)
+    );
+
+    // Like a button, only toggle if the mouse is still on the header
+    //
+    if (
+        pressed                                            &&
+        event->x >= 0                                      &&
+        event->y >= 0                                      &&
+        event->x < gtk_widget_get_allocated_width(self)    &&
+        event->y < gtk_widget_get_allocated_height(self)
+    )
+    {
+        wintc_exp_web_sidebar_toggle_group(
+            WINTC_EXP_WEB_SIDEBAR(user_data),
+            self
+        );
+    }
+
+    return TRUE;
+}
+
+static gboolean on_event_header_crossing_event(
+    GtkWidget*        self,
+    GdkEventCrossing* event,
+    WINTC_UNUSED(gpointer user_data)
+)
+{
+    GtkWidget* box_header =
+        g_object_get_qdata(G_OBJECT(self), S_QUARK_GROUP_HEADER);
+
+    if (event->detail == GDK_NOTIFY_INFERIOR)
+    {
+        return FALSE;
+    }
+
+    // The whole header lights up while the mouse is over it, not just the
+    // part under the pointer
+    //
+    if (event->type == GDK_ENTER_NOTIFY)
+    {
+        gtk_widget_set_state_flags(
+            box_header,
+            GTK_STATE_FLAG_PRELIGHT,
+            FALSE
+        );
+    }
+    else
+    {
+        gtk_widget_unset_state_flags(
+            box_header,
+            GTK_STATE_FLAG_PRELIGHT
+        );
+    }
+
+    return FALSE;
+}
+
+static gboolean on_event_header_key_press_event(
+    GtkWidget*   self,
+    GdkEventKey* event,
+    gpointer     user_data
+)
+{
+    switch (event->keyval)
+    {
+        case GDK_KEY_Return:
+        case GDK_KEY_KP_Enter:
+        case GDK_KEY_space:
+        case GDK_KEY_KP_Space:
+            wintc_exp_web_sidebar_toggle_group(
+                WINTC_EXP_WEB_SIDEBAR(user_data),
+                self
+            );
+            return TRUE;
+
+        default:
+            return FALSE;
+    }
+}
+
+static void on_event_header_realize(
+    GtkWidget* self,
+    WINTC_UNUSED(gpointer user_data)
+)
+{
+    GdkCursor* cursor =
+        gdk_cursor_new_from_name(
+            gtk_widget_get_display(self),
+            "pointer"
+        );
+
+    gdk_window_set_cursor(gtk_widget_get_window(self), cursor);
+
+    g_clear_object(&cursor);
 }
