@@ -194,6 +194,17 @@ static void on_fs_operation_done_with_sound(
     gpointer            user_data
 );
 
+static void wintc_sh_view_trash_empty(
+    WinTCShViewTrash* view_trash,
+    GtkWindow*        wnd
+);
+static gboolean op_empty(
+    WinTCIShextView*     view,
+    WinTCShextOperation* operation,
+    GtkWindow*           wnd,
+    GError**             error
+);
+
 //
 // STATIC DATA
 //
@@ -849,8 +860,8 @@ static void wintc_sh_view_trash_refresh_items(
 }
 
 static WinTCShextOperation* wintc_sh_view_trash_spawn_operation(
-    WINTC_UNUSED(WinTCIShextView* view),
-    WINTC_UNUSED(gint operation_id),
+    WinTCIShextView* view,
+    gint             operation_id,
     GList*           targets,
     GError**         error
 )
@@ -859,6 +870,21 @@ static WinTCShextOperation* wintc_sh_view_trash_spawn_operation(
     //
     switch (operation_id)
     {
+        // 'Empty the Recycle Bin' in the Explorer task pane
+        //
+        case SHEXT_CUSTOM_OP_EMPTY:
+        {
+            WinTCShextOperation* ret = g_new(WinTCShextOperation, 1);
+
+            ret->func = op_empty;
+            ret->view = view;
+            ret->priv = NULL;
+
+            g_clear_list(&targets, NULL);
+
+            return ret;
+        }
+
         default:
             g_set_error(
                 error,
@@ -915,11 +941,21 @@ static void clear_view_item(
 }
 
 static gchar* wintc_sh_view_trash_build_path_for_view_item(
-    WINTC_UNUSED(WinTCShViewTrash* view_trash),
+    WinTCShViewTrash*   view_trash,
     WinTCShextViewItem* item
 )
 {
-    return g_strdup_printf("trash:///%s", item->display_name);
+    // The trash item names aren't URI-safe - items trashed on other drives
+    // look like '\mnt\Drive\.Trash-1000\files\Some%20Name' - so let GIO
+    // escape the name rather than pasting it into a URI, otherwise %20 and
+    // friends get decoded and the item can't be found
+    //
+    GFile* child = g_file_get_child(view_trash->file_trash, item->display_name);
+    gchar* uri   = g_file_get_uri(child);
+
+    g_object_unref(child);
+
+    return uri;
 }
 
 static GList* wintc_sh_view_trash_convert_list_hashes(
@@ -1044,8 +1080,34 @@ void action_empty(
     gpointer user_data
 )
 {
-    WinTCShViewActions* ctx        = (WinTCShViewActions*) user_data;
-    WinTCShViewTrash*   view_trash = WINTC_SH_VIEW_TRASH(ctx->view);
+    WinTCShViewActions* ctx = (WinTCShViewActions*) user_data;
+
+    wintc_sh_view_trash_empty(WINTC_SH_VIEW_TRASH(ctx->view), ctx->wnd);
+}
+
+static gboolean op_empty(
+    WinTCIShextView*            view,
+    WINTC_UNUSED(WinTCShextOperation* operation),
+    GtkWindow*                  wnd,
+    WINTC_UNUSED(GError**       error)
+)
+{
+    wintc_sh_view_trash_empty(WINTC_SH_VIEW_TRASH(view), wnd);
+
+    return TRUE;
+}
+
+static void wintc_sh_view_trash_empty(
+    WinTCShViewTrash* view_trash,
+    GtkWindow*        wnd
+)
+{
+    // Nothing to do if the bin is already empty
+    //
+    if (!g_hash_table_size(view_trash->map_entries))
+    {
+        return;
+    }
 
     // Convert all the entries into paths for deletion
     //
@@ -1073,7 +1135,7 @@ void action_empty(
         list_targets
     );
 
-    wintc_sh_fs_operation_do(op, ctx->wnd);
+    wintc_sh_fs_operation_do(op, wnd);
 }
 
 void action_paste(
