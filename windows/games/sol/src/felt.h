@@ -4,6 +4,8 @@
 #include <glib.h>
 #include <gtk/gtk.h>
 
+#include "game.h"
+
 //
 // GTK OOP BOILERPLATE
 //
@@ -21,5 +23,10 @@ G_DECLARE_FINAL_TYPE(
 // PUBLIC FUNCTIONS
 //
 GtkWidget* wintc_solitaire_felt_new(void);
+
+void wintc_solitaire_felt_set_game(
+    WinTCSolitaireFelt* felt,
+    WinTCSolitaireGame* game
+);
 
 #endif

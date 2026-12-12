@@ -33,6 +33,8 @@ add_executable(
     src/application.h
     src/felt.c
     src/felt.h
+    src/game.c
+    src/game.h
     src/main.c
     src/resources.c
     src/window.c

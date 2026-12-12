@@ -4,7 +4,15 @@
 
 #include "application.h"
 #include "felt.h"
+#include "game.h"
 #include "window.h"
+
+//
+// FORWARD DECLARATIONS
+//
+static void wintc_solitaire_window_finalize(
+    GObject* object
+);
 
 //
 // GTK OOP CLASS/INSTANCE DEFINITIONS
@@ -17,6 +25,10 @@ struct _WinTCSolitaireWindowClass
 struct _WinTCSolitaireWindow
 {
     GtkApplicationWindow __parent__;
+
+    // State
+    //
+    WinTCSolitaireGame* game;
 
     // UI
     //
@@ -38,7 +50,10 @@ static void wintc_solitaire_window_class_init(
     WinTCSolitaireWindowClass* klass
 )
 {
+    GObjectClass*   object_class = G_OBJECT_CLASS(klass);
     GtkWidgetClass* widget_class = GTK_WIDGET_CLASS(klass);
+
+    object_class->finalize = wintc_solitaire_window_finalize;
 
     gtk_widget_class_set_template_from_resource(
         widget_class,
@@ -89,6 +104,34 @@ static void wintc_solitaire_window_init(
     );
 
     g_object_unref(builder);
+
+    // Init game
+    //
+    self->game = g_new0(WinTCSolitaireGame, 1);
+
+    self->game->config = S_DEFAULT_GAME; // FIXME: Load config
+
+    wintc_solitaire_game_deal(self->game);
+
+    wintc_solitaire_felt_set_game(
+        WINTC_SOLITAIRE_FELT(self->felt),
+        self->game
+    );
+}
+
+//
+// CLASS VIRTUAL METHODS
+//
+static void wintc_solitaire_window_finalize(
+    GObject* object
+)
+{
+    WinTCSolitaireWindow* wnd = WINTC_SOLITAIRE_WINDOW(object);
+
+    g_free(wnd->game);
+
+    (G_OBJECT_CLASS(wintc_solitaire_window_parent_class))
+        ->finalize(object);
 }
 
 //

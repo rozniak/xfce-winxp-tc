@@ -5,13 +5,31 @@
 #include <wintc/comgtk.h>
 
 #include "felt.h"
+#include "game.h"
 
 #define K_COLS  7
 #define K_MIN_W 585
 
 //
+// PRIVATE ENUMS
+//
+enum
+{
+    PROP_NULL,
+    PROP_GAME,
+    N_PROPERTIES
+};
+
+//
 // FORWARD DECLARATIONS
 //
+static void wintc_solitaire_felt_set_property(
+    GObject*      object,
+    guint         prop_id,
+    const GValue* value,
+    GParamSpec*   pspec
+);
+
 static gboolean wintc_solitaire_felt_draw(
     GtkWidget* widget,
     cairo_t*   cr
@@ -22,6 +40,8 @@ static gboolean wintc_solitaire_felt_draw(
 //
 static gint S_CARD_W = 0;
 static gint S_CARD_H = 0;
+
+static GParamSpec* wintc_solitaire_felt_properties[N_PROPERTIES] = { 0 };
 
 //
 // GTK OOP CLASS/INSTANCE DEFINITIONS
@@ -34,6 +54,10 @@ struct _WinTCSolitaireFeltClass
 struct _WinTCSolitaireFelt
 {
     GtkDrawingArea __parent__;
+
+    // State
+    //
+    WinTCSolitaireGame* game;
 };
 
 //
@@ -49,10 +73,26 @@ static void wintc_solitaire_felt_class_init(
     WinTCSolitaireFeltClass* klass
 )
 {
-//    GObjectClass* object_class = G_OBJECT_CLASS(klass);
+    GObjectClass*   object_class = G_OBJECT_CLASS(klass);
     GtkWidgetClass* widget_class = GTK_WIDGET_CLASS(klass);
 
+    object_class->set_property = wintc_solitaire_felt_set_property;
+
     widget_class->draw = wintc_solitaire_felt_draw;
+
+    wintc_solitaire_felt_properties[PROP_GAME] =
+        g_param_spec_pointer(
+            "game",
+            "Game",
+            "The active solitaire game.",
+            G_PARAM_WRITABLE | G_PARAM_CONSTRUCT | G_PARAM_EXPLICIT_NOTIFY
+        );
+
+    g_object_class_install_properties(
+        object_class,
+        N_PROPERTIES,
+        wintc_solitaire_felt_properties
+    );
 
     // Init card size
     //
@@ -69,15 +109,43 @@ static void wintc_solitaire_felt_init(
 //
 // CLASS VIRTUAL METHODS
 //
+static void wintc_solitaire_felt_set_property(
+    GObject*      object,
+    guint         prop_id,
+    const GValue* value,
+    GParamSpec*   pspec
+)
+{
+    WinTCSolitaireFelt* felt = WINTC_SOLITAIRE_FELT(object);
+
+    switch (prop_id)
+    {
+        case PROP_GAME:
+            wintc_solitaire_felt_set_game(felt, g_value_get_pointer(value));
+            break;
+
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+            break;
+    }
+}
+
 static gboolean wintc_solitaire_felt_draw(
     GtkWidget* widget,
     cairo_t*   cr
 )
 {
+    WinTCSolitaireFelt* felt = WINTC_SOLITAIRE_FELT(widget);
+
     gint my_w = MAX(gtk_widget_get_allocated_width(widget), K_MIN_W);
 
     cairo_set_source_rgb(cr, 0.0f, 0.5f, 0.0f);
     cairo_paint(cr);
+
+    if (!(felt->game))
+    {
+        return FALSE;
+    }
 
     // Work out col spacing
     //
@@ -85,14 +153,21 @@ static gboolean wintc_solitaire_felt_draw(
     gint remaining    = my_w - card_total_w;
     gint gap          = remaining / (K_COLS + 1); // Gaps are n+1
 
-    // Testing...
+    // Draw foundations
     //
-    for (gint i = 0; i < K_COLS; i++)
+    for (gint i = 0; i < 4; i++)
     {
+        gint top = felt->game->foundations[i];
+
+        if (!top)
+        {
+            top = WINTC_CARD_DECK_EMPTY;
+        }
+
         wintc_cards_draw(
             cr,
-            WINTC_CARD_DECK_EMPTY,
-            gap + ((gap + S_CARD_W) * i),
+            top,
+            my_w - ((gap + S_CARD_W) * (4 - i)),
             10
         );
     }
@@ -111,4 +186,19 @@ GtkWidget* wintc_solitaire_felt_new(void)
             NULL
         )
     );
+}
+
+void wintc_solitaire_felt_set_game(
+    WinTCSolitaireFelt* felt,
+    WinTCSolitaireGame* game
+)
+{
+    felt->game = game;
+
+    g_object_notify_by_pspec(
+        G_OBJECT(felt),
+        wintc_solitaire_felt_properties[PROP_GAME]
+    );
+
+    gtk_widget_queue_draw(GTK_WIDGET(felt));
 }
