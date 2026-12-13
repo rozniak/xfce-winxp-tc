@@ -1589,6 +1589,8 @@ static void action_copymove(
     {
         wintc_display_error_and_clear(&error, NULL);
     }
+
+    g_list_foreach(list_targets, (GFunc) wintc_free_cb, NULL);
 }
 
 static void action_delete(

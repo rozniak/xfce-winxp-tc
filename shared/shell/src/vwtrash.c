@@ -1001,6 +1001,8 @@ void action_cut(
     {
         wintc_display_error_and_clear(&error, ctx->wnd);
     }
+
+    g_list_foreach(list_targets, (GFunc) wintc_free_cb, NULL);
 }
 
 void action_delete(

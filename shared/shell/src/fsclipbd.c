@@ -249,7 +249,11 @@ gboolean wintc_sh_fs_clipboard_copymove(
 
     // Set up our own state, and then claim the clipboard
     //
-    fs_clipboard->list_cm_uris = srcs;
+    fs_clipboard->list_cm_uris = g_list_copy_deep(
+                                     srcs,
+                                     (GCopyFunc) wintc_copyfunc_strdup,
+                                     NULL
+                                 );
     fs_clipboard->op_cm        = is_move ?
                                      WINTC_SH_FS_OPERATION_MOVE :
                                      WINTC_SH_FS_OPERATION_COPY;
