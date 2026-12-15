@@ -21,12 +21,25 @@ void (*p_wnck_set_client_type) (
 WinTCWndMgmtWindow* (*p_wnck_screen_get_active_window) (
     WinTCWndMgmtScreen* screen
 ) = NULL;
+void* (*p_wnck_screen_get_active_workspace) (
+    WinTCWndMgmtScreen* screen
+) = NULL;
 WinTCWndMgmtScreen* (*p_wnck_screen_get_default) (void) = NULL;
+GList* (*p_wnck_screen_get_windows_stacked) (
+    WinTCWndMgmtScreen* screen
+) = NULL;
 
 void (*p_wnck_shutdown) (void) = NULL;
 
 const gchar* (*p_wnck_window_get_class_instance_name) (
     WinTCWndMgmtWindow* window
+) = NULL;
+void (*p_wnck_window_get_geometry) (
+    WinTCWndMgmtWindow* window,
+    gint*               xp,
+    gint*               yp,
+    gint*               widthp,
+    gint*               heightp
 ) = NULL;
 gboolean (*p_wnck_window_get_icon_is_fallback) (
     WinTCWndMgmtWindow* window
@@ -36,6 +49,16 @@ GdkPixbuf* (*p_wnck_window_get_mini_icon) (
 ) = NULL;
 gchar* (*p_wnck_window_get_name) (
     WinTCWndMgmtWindow* window
+) = NULL;
+WinTCWndMgmtScreen* (*p_wnck_window_get_screen) (
+    WinTCWndMgmtWindow* window
+) = NULL;
+gboolean (*p_wnck_window_is_fullscreen) (
+    WinTCWndMgmtWindow* window
+) = NULL;
+gboolean (*p_wnck_window_is_on_workspace) (
+    WinTCWndMgmtWindow* window,
+    void*               workspace
 ) = NULL;
 gboolean (*p_wnck_window_is_skip_tasklist) (
     WinTCWndMgmtWindow* window
@@ -94,8 +117,14 @@ gboolean init_dll_wnck()
     p_wnck_screen_get_active_window =
         dlsym(dl_wnck, "wnck_screen_get_active_window");
 
+    p_wnck_screen_get_active_workspace =
+        dlsym(dl_wnck, "wnck_screen_get_active_workspace");
+
     p_wnck_screen_get_default =
         dlsym(dl_wnck, "wnck_screen_get_default");
+
+    p_wnck_screen_get_windows_stacked =
+        dlsym(dl_wnck, "wnck_screen_get_windows_stacked");
 
     p_wnck_shutdown =
         dlsym(dl_wnck, "wnck_shutdown");
@@ -106,6 +135,9 @@ gboolean init_dll_wnck()
     p_wnck_window_get_class_instance_name =
         dlsym(dl_wnck, "wnck_window_get_class_instance_name");
 
+    p_wnck_window_get_geometry =
+        dlsym(dl_wnck, "wnck_window_get_geometry");
+
     p_wnck_window_get_icon_is_fallback =
         dlsym(dl_wnck, "wnck_window_get_icon_is_fallback");
 
@@ -114,6 +146,15 @@ gboolean init_dll_wnck()
 
     p_wnck_window_get_name =
         dlsym(dl_wnck, "wnck_window_get_name");
+
+    p_wnck_window_get_screen =
+        dlsym(dl_wnck, "wnck_window_get_screen");
+
+    p_wnck_window_is_fullscreen =
+        dlsym(dl_wnck, "wnck_window_is_fullscreen");
+
+    p_wnck_window_is_on_workspace =
+        dlsym(dl_wnck, "wnck_window_is_on_workspace");
 
     p_wnck_window_is_minimized =
         dlsym(dl_wnck, "wnck_window_is_minimized");
@@ -141,13 +182,19 @@ gboolean init_dll_wnck()
     if (
         p_wnck_set_client_type                == NULL ||
         p_wnck_screen_get_active_window       == NULL ||
+        p_wnck_screen_get_active_workspace    == NULL ||
         p_wnck_screen_get_default             == NULL ||
+        p_wnck_screen_get_windows_stacked     == NULL ||
         p_wnck_shutdown                       == NULL ||
         p_wnck_window_close                   == NULL ||
         p_wnck_window_get_class_instance_name == NULL ||
+        p_wnck_window_get_geometry            == NULL ||
         p_wnck_window_get_icon_is_fallback    == NULL ||
         p_wnck_window_get_mini_icon           == NULL ||
         p_wnck_window_get_name                == NULL ||
+        p_wnck_window_get_screen              == NULL ||
+        p_wnck_window_is_fullscreen           == NULL ||
+        p_wnck_window_is_on_workspace         == NULL ||
         p_wnck_window_is_maximized            == NULL ||
         p_wnck_window_is_minimized            == NULL ||
         p_wnck_window_is_skip_tasklist        == NULL ||

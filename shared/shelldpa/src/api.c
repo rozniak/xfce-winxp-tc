@@ -27,6 +27,9 @@ WinTCWndMgmtWindow* (*wintc_wndmgmt_screen_get_active_window) (
     WinTCWndMgmtScreen* screen
 ) = NULL;
 WinTCWndMgmtScreen* (*wintc_wndmgmt_screen_get_default) (void) = NULL;
+GList* (*wintc_wndmgmt_screen_get_windows_stacked) (
+    WinTCWndMgmtScreen* screen
+) = NULL;
 
 void (*wintc_wndmgmt_shutdown) (void) = NULL;
 
@@ -34,16 +37,26 @@ void (*wintc_wndmgmt_window_close) (
     WinTCWndMgmtWindow* window,
     guint64             timestamp
 ) = NULL;
+void (*wintc_wndmgmt_window_get_geometry) (
+    WinTCWndMgmtWindow* window,
+    GdkRectangle*       geometry
+) = NULL;
 GdkPixbuf* (*wintc_wndmgmt_window_get_mini_icon) (
     WinTCWndMgmtWindow* window
 ) = NULL;
 gchar* (*wintc_wndmgmt_window_get_name) (
     WinTCWndMgmtWindow* window
 ) = NULL;
+gboolean (*wintc_wndmgmt_window_is_fullscreen) (
+    WinTCWndMgmtWindow* window
+) = NULL;
 gboolean (*wintc_wndmgmt_window_is_maximized) (
     WinTCWndMgmtWindow* window
 ) = NULL;
 gboolean (*wintc_wndmgmt_window_is_minimized) (
+    WinTCWndMgmtWindow* window
+) = NULL;
+gboolean (*wintc_wndmgmt_window_is_on_active_workspace) (
     WinTCWndMgmtWindow* window
 ) = NULL;
 gboolean (*wintc_wndmgmt_window_is_skip_tasklist) (

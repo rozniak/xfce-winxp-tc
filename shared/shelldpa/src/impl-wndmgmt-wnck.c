@@ -10,7 +10,14 @@
 //
 // FORWARD DECLARATIONS
 //
+static void wnck_window_get_geometry_real(
+    WinTCWndMgmtWindow* window,
+    GdkRectangle*       geometry
+);
 static GdkPixbuf* wnck_window_get_mini_icon_real(
+    WinTCWndMgmtWindow* window
+);
+static gboolean wnck_window_is_on_active_workspace_real(
     WinTCWndMgmtWindow* window
 );
 static void wnck_window_unminimize_real(
@@ -37,12 +44,18 @@ gboolean init_wndmgmt_wnck_impl(void)
     //
     wintc_wndmgmt_screen_get_active_window = p_wnck_screen_get_active_window;
     wintc_wndmgmt_screen_get_default       = p_wnck_screen_get_default;
+    wintc_wndmgmt_screen_get_windows_stacked =
+        p_wnck_screen_get_windows_stacked;
     wintc_wndmgmt_shutdown                 = p_wnck_shutdown;
     wintc_wndmgmt_window_close             = &wnck_window_close_real;
+    wintc_wndmgmt_window_get_geometry      = &wnck_window_get_geometry_real;
     wintc_wndmgmt_window_get_mini_icon     = &wnck_window_get_mini_icon_real;
     wintc_wndmgmt_window_get_name          = p_wnck_window_get_name;
+    wintc_wndmgmt_window_is_fullscreen     = p_wnck_window_is_fullscreen;
     wintc_wndmgmt_window_is_maximized      = p_wnck_window_is_maximized;
     wintc_wndmgmt_window_is_minimized      = p_wnck_window_is_minimized;
+    wintc_wndmgmt_window_is_on_active_workspace =
+        &wnck_window_is_on_active_workspace_real;
     wintc_wndmgmt_window_is_skip_tasklist  = p_wnck_window_is_skip_tasklist;
     wintc_wndmgmt_window_maximize          = p_wnck_window_maximize;
     wintc_wndmgmt_window_minimize          = p_wnck_window_minimize;
@@ -57,6 +70,39 @@ gboolean init_wndmgmt_wnck_impl(void)
 //
 // PRIVATE FUNCTIONS
 //
+static void wnck_window_get_geometry_real(
+    WinTCWndMgmtWindow* window,
+    GdkRectangle*       geometry
+)
+{
+    p_wnck_window_get_geometry(
+        window,
+        &(geometry->x),
+        &(geometry->y),
+        &(geometry->width),
+        &(geometry->height)
+    );
+}
+
+static gboolean wnck_window_is_on_active_workspace_real(
+    WinTCWndMgmtWindow* window
+)
+{
+    void* workspace =
+        p_wnck_screen_get_active_workspace(
+            p_wnck_window_get_screen(window)
+        );
+
+    // No workspaces (eg. no window manager), everything is 'on' it
+    //
+    if (!workspace)
+    {
+        return TRUE;
+    }
+
+    return p_wnck_window_is_on_workspace(window, workspace);
+}
+
 static GdkPixbuf* wnck_window_get_mini_icon_real(
     WinTCWndMgmtWindow* window
 )
