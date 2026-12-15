@@ -18,6 +18,9 @@ WinTCWndMgmtWindow* (*p_xfw_screen_get_active_window) (
     WinTCWndMgmtScreen* screen
 ) = NULL;
 WinTCWndMgmtScreen* (*p_xfw_screen_get_default) (void) = NULL;
+GList* (*p_xfw_screen_get_windows_stacked) (
+    WinTCWndMgmtScreen* screen
+) = NULL;
 
 gboolean (*p_xfw_window_activate) (
     WinTCWndMgmtWindow* window,
@@ -25,12 +28,24 @@ gboolean (*p_xfw_window_activate) (
     guint64             event_timestamp,
     GError**            error
 ) = NULL;
+GdkRectangle* (*p_xfw_window_get_geometry) (
+    WinTCWndMgmtWindow* window
+) = NULL;
 GdkPixbuf* (*p_xfw_window_get_icon) (
     WinTCWndMgmtWindow* window,
     gint                size,
     gint                scale
 ) = NULL;
 gchar* (*p_xfw_window_get_name) (
+    WinTCWndMgmtWindow* window
+) = NULL;
+void* (*p_xfw_window_get_workspace) (
+    WinTCWndMgmtWindow* window
+) = NULL;
+gboolean (*p_xfw_window_is_fullscreen) (
+    WinTCWndMgmtWindow* window
+) = NULL;
+gboolean (*p_xfw_window_is_pinned) (
     WinTCWndMgmtWindow* window
 ) = NULL;
 gboolean (*p_xfw_window_is_skip_tasklist) (
@@ -56,6 +71,9 @@ void (*p_xfw_window_close) (
     WinTCWndMgmtWindow* window,
     guint64             event_timestamp,
     GError**            error
+) = NULL;
+guint (*p_xfw_workspace_get_state) (
+    void* workspace
 ) = NULL;
 
 //
@@ -90,14 +108,29 @@ gboolean init_dll_xfw()
     p_xfw_screen_get_default =
         dlsym(dl_xfw, "xfw_screen_get_default");
 
+    p_xfw_screen_get_windows_stacked =
+        dlsym(dl_xfw, "xfw_screen_get_windows_stacked");
+
     p_xfw_window_activate =
         dlsym(dl_xfw, "xfw_window_activate");
+
+    p_xfw_window_get_geometry =
+        dlsym(dl_xfw, "xfw_window_get_geometry");
 
     p_xfw_window_get_icon =
         dlsym(dl_xfw, "xfw_window_get_icon");
 
     p_xfw_window_get_name =
         dlsym(dl_xfw, "xfw_window_get_name");
+
+    p_xfw_window_get_workspace =
+        dlsym(dl_xfw, "xfw_window_get_workspace");
+
+    p_xfw_window_is_fullscreen =
+        dlsym(dl_xfw, "xfw_window_is_fullscreen");
+
+    p_xfw_window_is_pinned =
+        dlsym(dl_xfw, "xfw_window_is_pinned");
 
     p_xfw_window_is_skip_tasklist =
         dlsym(dl_xfw, "xfw_window_is_skip_tasklist");
@@ -117,20 +150,29 @@ gboolean init_dll_xfw()
     p_xfw_window_close =
         dlsym(dl_xfw, "xfw_window_close");
 
+    p_xfw_workspace_get_state =
+        dlsym(dl_xfw, "xfw_workspace_get_state");
+
     // Check all symbols loaded
     //
     if (
         p_xfw_screen_get_active_window == NULL ||
         p_xfw_screen_get_default       == NULL ||
+        p_xfw_screen_get_windows_stacked == NULL ||
         p_xfw_window_activate          == NULL ||
+        p_xfw_window_get_geometry      == NULL ||
         p_xfw_window_get_icon          == NULL ||
         p_xfw_window_get_name          == NULL ||
+        p_xfw_window_get_workspace     == NULL ||
+        p_xfw_window_is_fullscreen     == NULL ||
+        p_xfw_window_is_pinned         == NULL ||
         p_xfw_window_is_skip_tasklist  == NULL ||
         p_xfw_window_is_minimized      == NULL ||
         p_xfw_window_is_maximized      == NULL ||
         p_xfw_window_set_minimized     == NULL ||
         p_xfw_window_set_maximized     == NULL ||
-        p_xfw_window_close             == NULL
+        p_xfw_window_close             == NULL ||
+        p_xfw_workspace_get_state      == NULL
     )
     {
         g_warning("%s", "libxfce4windowing loaded, but not all symbols");

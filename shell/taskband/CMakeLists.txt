@@ -65,6 +65,8 @@ add_executable(
     wintc-taskband
     src/application.c
     src/application.h
+    src/fsaware.c
+    src/fsaware.h
     src/intapi.h
     src/main.c
     src/meta.h

@@ -109,6 +109,17 @@ extern WinTCWndMgmtWindow* (*wintc_wndmgmt_screen_get_active_window) (
 extern WinTCWndMgmtScreen* (*wintc_wndmgmt_screen_get_default) (void);
 
 /**
+ * Retrieves the windows on the specified screen in stacking order, from
+ * bottom to top.
+ *
+ * @param screen The screen.
+ * @return The windows, owned by the library (do not free).
+ */
+extern GList* (*wintc_wndmgmt_screen_get_windows_stacked) (
+    WinTCWndMgmtScreen* screen
+);
+
+/**
  * Shuts down window management functionality, releasing all resources.
  */
 extern void (*wintc_wndmgmt_shutdown) (void);
@@ -122,6 +133,19 @@ extern void (*wintc_wndmgmt_shutdown) (void);
 extern void (*wintc_wndmgmt_window_close) (
     WinTCWndMgmtWindow* window,
     guint64             timestamp
+);
+
+/**
+ * Retrieves the position and size of the specified window, including its
+ * frame. The geometry may be empty if the window manager doesn't provide it
+ * (eg. on Wayland).
+ *
+ * @param window   The window.
+ * @param geometry Storage for the geometry.
+ */
+extern void (*wintc_wndmgmt_window_get_geometry) (
+    WinTCWndMgmtWindow* window,
+    GdkRectangle*       geometry
 );
 
 /**
@@ -145,6 +169,16 @@ extern gchar* (*wintc_wndmgmt_window_get_name) (
 );
 
 /**
+ * Checks if the specified window is full screen.
+ *
+ * @param window The window.
+ * @return True if the window is full screen.
+ */
+extern gboolean (*wintc_wndmgmt_window_is_fullscreen) (
+    WinTCWndMgmtWindow* window
+);
+
+/**
  * Checks if the specified window is maximized.
  *
  * @param window The window.
@@ -161,6 +195,17 @@ extern gboolean (*wintc_wndmgmt_window_is_maximized) (
  * @return True if the window is minimized.
  */
 extern gboolean (*wintc_wndmgmt_window_is_minimized) (
+    WinTCWndMgmtWindow* window
+);
+
+/**
+ * Checks if the specified window is on the active workspace (or on all
+ * workspaces).
+ *
+ * @param window The window.
+ * @return True if the window is on the active workspace.
+ */
+extern gboolean (*wintc_wndmgmt_window_is_on_active_workspace) (
     WinTCWndMgmtWindow* window
 );
 
