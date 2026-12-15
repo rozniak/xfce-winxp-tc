@@ -199,9 +199,19 @@ static gboolean fsaware_update(
 
     watch_window(data, topmost);
 
+    // If the active window doesn't get a task button, it's one of ours (eg.
+    // the Start menu opened with the Windows key over a full screen game) or
+    // the desktop/another panel - either way we need to be on top
+    //
+    WinTCWndMgmtWindow* active =
+        wintc_wndmgmt_screen_get_active_window(data->screen);
+    gboolean            shell_active =
+        active && wintc_wndmgmt_window_is_skip_tasklist(active);
+
     // Stay on top unless that window should cover us
     //
-    gint keep_above = relation == FSAWARE_REL_COVERS ? 0 : 1;
+    gint keep_above =
+        relation == FSAWARE_REL_COVERS && !shell_active ? 0 : 1;
 
     if (keep_above != data->keep_above)
     {
