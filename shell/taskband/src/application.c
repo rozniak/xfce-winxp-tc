@@ -163,6 +163,16 @@ static gint wintc_taskband_application_command_line(
         return 0;
     }
 
+    // If the taskband isn't running yet, we are the first instance (eg. the
+    // Windows key was pressed while it was down) - only start it, there is no
+    // Start menu to toggle until the window has been created
+    //
+    if (!taskband_app->host_window)
+    {
+        g_application_activate(application);
+        return 0;
+    }
+
     // Handle action switches
     //
     if (g_variant_dict_contains(options, "start"))
