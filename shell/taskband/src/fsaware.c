@@ -23,7 +23,7 @@ typedef struct _FsAwareData
     GtkWindow*          window;
 
     WinTCWndMgmtScreen* screen;
-    WinTCWndMgmtWindow* watched;    // Topmost window on our monitor (ref'd)
+    GHashTable*         watched;    // Windows we follow (ref'd)
     guint               id_update;  // Pending idle update
     gint                keep_above; // -1 until first set
 } FsAwareData;
@@ -41,13 +41,20 @@ static gboolean fsaware_update(
     gpointer user_data
 );
 
+static gint window_is_above(
+    FsAwareData* data
+);
 static FsAwareRelation window_relation(
     FsAwareData*        data,
     WinTCWndMgmtWindow* window
 );
-static void watch_window(
+static void unwatch_window(
     FsAwareData*        data,
     WinTCWndMgmtWindow* window
+);
+static void watch_windows(
+    FsAwareData* data,
+    GList*       windows
 );
 
 static void on_window_realize(
@@ -58,6 +65,11 @@ static gboolean on_window_map_event(
     GtkWidget* widget,
     GdkEvent*  event,
     gpointer   user_data
+);
+static gboolean on_window_property_notify_event(
+    GtkWidget*        widget,
+    GdkEventProperty* event,
+    gpointer          user_data
 );
 static void on_window_destroy(
     GtkWidget* widget,
@@ -82,6 +94,7 @@ void wintc_taskband_fsaware_attach(
 
     data->window     = window;
     data->keep_above = -1;
+    data->watched    = g_hash_table_new(g_direct_hash, g_direct_equal);
 
     g_signal_connect(
         window,
@@ -97,6 +110,18 @@ void wintc_taskband_fsaware_attach(
         window,
         "map-event",
         G_CALLBACK(on_window_map_event),
+        data
+    );
+
+    // Follow our own state too, so that we notice if keep above is changed
+    // by something else
+    //
+    gtk_widget_add_events(GTK_WIDGET(window), GDK_PROPERTY_CHANGE_MASK);
+
+    g_signal_connect(
+        window,
+        "property-notify-event",
+        G_CALLBACK(on_window_property_notify_event),
         data
     );
 
@@ -183,7 +208,6 @@ static gboolean fsaware_update(
     //
     GList*              stacked  =
         wintc_wndmgmt_screen_get_windows_stacked(data->screen);
-    WinTCWndMgmtWindow* topmost  = NULL;
     FsAwareRelation     relation = FSAWARE_REL_IGNORE;
 
     for (GList* iter = g_list_last(stacked); iter; iter = iter->prev)
@@ -192,12 +216,15 @@ static gboolean fsaware_update(
 
         if (relation != FSAWARE_REL_IGNORE)
         {
-            topmost = iter->data;
             break;
         }
     }
 
-    watch_window(data, topmost);
+    // Follow all of them, not only the topmost: one we skip now (eg. it has no
+    // task button yet) can become the one that matters without the stacking
+    // changing
+    //
+    watch_windows(data, stacked);
 
     // If the active window doesn't get a task button, it's one of ours (eg.
     // the Start menu opened with the Windows key over a full screen game) or
@@ -213,7 +240,16 @@ static gboolean fsaware_update(
     gint keep_above =
         relation == FSAWARE_REL_COVERS && !shell_active ? 0 : 1;
 
-    if (keep_above != data->keep_above)
+    // Go by what the window manager has, not only by what we last asked for,
+    // otherwise we'd stay stuck above a game (or under everything) if the two
+    // ever disagree
+    //
+    gint is_above = window_is_above(data);
+
+    if (
+        keep_above != data->keep_above ||
+        (is_above >= 0 && is_above != keep_above)
+    )
     {
         data->keep_above = keep_above;
 
@@ -221,6 +257,56 @@ static gboolean fsaware_update(
     }
 
     return G_SOURCE_REMOVE;
+}
+
+// 1 or 0 for the keep above state the window manager has for us, -1 if there is
+// none (eg. not mapped yet)
+//
+static gint window_is_above(
+    FsAwareData* data
+)
+{
+    GdkAtom* states   = NULL;
+    gint     length   = 0;
+    gint     above    = 0;
+    GdkAtom  ret_type = GDK_NONE;
+
+    if (
+        !gtk_widget_get_mapped(GTK_WIDGET(data->window)) ||
+        !gdk_property_get(
+            gtk_widget_get_window(GTK_WIDGET(data->window)),
+            gdk_atom_intern_static_string("_NET_WM_STATE"),
+            gdk_atom_intern_static_string("ATOM"),
+            0,
+            G_MAXLONG,
+            FALSE,
+            &ret_type,
+            NULL,
+            &length,
+            (guchar**) &states
+        )
+    )
+    {
+        return -1;
+    }
+
+    // GDK gives the length in bytes
+    //
+    for (gsize i = 0; i < length / sizeof (GdkAtom); i++)
+    {
+        if (
+            states[i] ==
+                gdk_atom_intern_static_string("_NET_WM_STATE_ABOVE")
+        )
+        {
+            above = 1;
+            break;
+        }
+    }
+
+    g_free(states);
+
+    return above;
 }
 
 static FsAwareRelation window_relation(
@@ -293,41 +379,67 @@ static FsAwareRelation window_relation(
     return FSAWARE_REL_ON_MONITOR;
 }
 
-static void watch_window(
+static void unwatch_window(
     FsAwareData*        data,
     WinTCWndMgmtWindow* window
 )
 {
-    if (window == data->watched)
-    {
-        return;
-    }
+    g_signal_handlers_disconnect_by_data(window, data);
+    g_object_unref(window);
+}
 
-    if (data->watched)
-    {
-        g_signal_handlers_disconnect_by_data(data->watched, data);
-        g_clear_object(&(data->watched));
-    }
+static void watch_windows(
+    FsAwareData* data,
+    GList*       windows
+)
+{
+    GHashTable*    now = g_hash_table_new(g_direct_hash, g_direct_equal);
+    GHashTableIter iter;
+    gpointer       window;
 
-    if (window)
+    for (GList* item = windows; item; item = item->next)
     {
-        data->watched = g_object_ref(window);
+        if (!g_hash_table_add(now, item->data))
+        {
+            continue;
+        }
+
+        // Already following this one?
+        //
+        if (g_hash_table_remove(data->watched, item->data))
+        {
+            continue;
+        }
+
+        g_object_ref(item->data);
 
         // Going full screen, and moves/resizes
         //
         g_signal_connect_swapped(
-            window,
+            item->data,
             "state-changed",
             G_CALLBACK(fsaware_queue_update),
             data
         );
         g_signal_connect_swapped(
-            window,
+            item->data,
             "geometry-changed",
             G_CALLBACK(fsaware_queue_update),
             data
         );
     }
+
+    // Whatever is left has gone
+    //
+    g_hash_table_iter_init(&iter, data->watched);
+
+    while (g_hash_table_iter_next(&iter, &window, NULL))
+    {
+        unwatch_window(data, window);
+    }
+
+    g_hash_table_unref(data->watched);
+    data->watched = now;
 }
 
 //
@@ -358,6 +470,25 @@ static gboolean on_window_map_event(
     return FALSE;
 }
 
+static gboolean on_window_property_notify_event(
+    WINTC_UNUSED(GtkWidget* widget),
+    GdkEventProperty* event,
+    gpointer          user_data
+)
+{
+    FsAwareData* data = (FsAwareData*) user_data;
+
+    if (
+        data->screen &&
+        event->atom == gdk_atom_intern_static_string("_NET_WM_STATE")
+    )
+    {
+        fsaware_queue_update(data);
+    }
+
+    return FALSE;
+}
+
 static void on_window_destroy(
     WINTC_UNUSED(GtkWidget* widget),
     gpointer user_data
@@ -370,7 +501,8 @@ static void on_window_destroy(
         g_signal_handlers_disconnect_by_data(data->screen, data);
     }
 
-    watch_window(data, NULL);
+    watch_windows(data, NULL);
+    g_hash_table_unref(data->watched);
 
     if (data->id_update)
     {
