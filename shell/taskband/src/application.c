@@ -167,6 +167,16 @@ static gint wintc_taskband_application_command_line(
     //
     if (g_variant_dict_contains(options, "start"))
     {
+        // If there is no window, we are the first instance (eg. the Windows key
+        // was pressed while the taskband was down) - there is no Start menu to
+        // toggle, so do nothing and exit, like Windows
+        //
+        if (!taskband_app->host_window)
+        {
+            g_message("%s", "The taskband is not running.");
+            return 0;
+        }
+
         wintc_taskband_window_toggle_start_menu(
             WINTC_TASKBAND_WINDOW(taskband_app->host_window)
         );
