@@ -698,6 +698,11 @@ static void on_window_closed(
         return;
     }
 
+    // The window object can outlive this (others may hold a reference), so
+    // don't leave it signalling a window manager that's been freed
+    //
+    g_signal_handlers_disconnect_by_data(window, window_manager);
+
     if (window_manager->button != NULL)
     {
         gtk_widget_destroy(GTK_WIDGET(window_manager->button));
